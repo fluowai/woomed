@@ -42,6 +42,27 @@ interface StatsResponse {
   recentActivity: { title: string; desc: string; time: string }[];
 }
 
+
+interface TenantsResponse {
+  tenants: Tenant[];
+}
+
+interface PlansResponse {
+  plans: SaaSPlan[];
+}
+
+interface StatsResponse {
+  stats: {
+    totalTenants: number;
+    activeTenants: number;
+    trialingTenants: number;
+    totalPlans: number;
+    totalMRR: number;
+    currency: string;
+  };
+  recentActivity: { title: string; desc: string; time: string }[];
+}
+
 export default function SaaSAdmin({ token, tenants, plans, onRefresh, onAccessTenant, activeSection }: SaaSAdminProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [stats, setStats] = useState<StatsResponse['stats'] | null>(null);
@@ -49,7 +70,7 @@ export default function SaaSAdmin({ token, tenants, plans, onRefresh, onAccessTe
   // Tenant modal
   const [showTenantModal, setShowTenantModal] = useState(false);
   const [editingTenant, setEditingTenant] = useState<Tenant | null>(null);
-  const [tenantForm, setTenantForm] = useState({ slug: '', legalName: '', tradeName: '', document: '', ownerName: '', ownerEmail: '', phone: '', planId: '' });
+  const [tenantForm, setTenantForm] = useState({ slug: '', legalName: '', tradeName: '', document: '', ownerName: '', ownerEmail: '', phone: '', planId: '', ownerPassword: '' });
 
   // Plan modal
   const [showPlanModal, setShowPlanModal] = useState(false);
@@ -100,7 +121,7 @@ export default function SaaSAdmin({ token, tenants, plans, onRefresh, onAccessTe
   // Tenant CRUD
   const openCreateTenant = () => {
     setEditingTenant(null);
-    setTenantForm({ slug: '', legalName: '', tradeName: '', document: '', ownerName: '', ownerEmail: '', phone: '', planId: '' });
+    setTenantForm({ slug: '', legalName: '', tradeName: '', document: '', ownerName: '', ownerEmail: '', phone: '', planId: '', ownerPassword: '' });
     setShowTenantModal(true);
   };
 
@@ -114,7 +135,8 @@ export default function SaaSAdmin({ token, tenants, plans, onRefresh, onAccessTe
       ownerName: tenant.ownerName || '',
       ownerEmail: tenant.ownerEmail || '',
       phone: tenant.phone || '',
-      planId: tenant.planId || ''
+      planId: tenant.planId || '',
+      ownerPassword: ''
     });
     setShowTenantModal(true);
   };
@@ -130,7 +152,8 @@ export default function SaaSAdmin({ token, tenants, plans, onRefresh, onAccessTe
           ownerName: tenantForm.ownerName,
           ownerEmail: tenantForm.ownerEmail,
           phone: tenantForm.phone,
-          planId: tenantForm.planId || undefined
+          planId: tenantForm.planId || undefined,
+          ownerPassword: tenantForm.ownerPassword || undefined
         });
         showToast('success', `Clinica ${tenantForm.tradeName} atualizada.`);
       } else {
@@ -608,6 +631,27 @@ export default function SaaSAdmin({ token, tenants, plans, onRefresh, onAccessTe
                   <input value={tenantForm.ownerEmail} onChange={e => setTenantForm(f => ({ ...f, ownerEmail: e.target.value }))}
                     className="w-full bg-slate-50 border border-teal-100 text-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-teal-500 placeholder:text-slate-400"
                     placeholder="dono@clinica.com" />
+                </div>
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-semibold text-slate-400 block">Senha do Dono</label>
+                    {!editingTenant && (
+                      <button 
+                        type="button" 
+                        onClick={() => setTenantForm(f => ({ ...f, ownerPassword: Math.random().toString(36).slice(-8) + 'Aa1!' }))}
+                        className="text-[10px] font-semibold text-teal-600 hover:text-teal-800"
+                      >
+                        Gerar Automática
+                      </button>
+                    )}
+                  </div>
+                  <input 
+                    type="text"
+                    value={tenantForm.ownerPassword} 
+                    onChange={e => setTenantForm(f => ({ ...f, ownerPassword: e.target.value }))}
+                    className="w-full bg-slate-50 border border-teal-100 text-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-teal-500 placeholder:text-slate-400"
+                    placeholder={editingTenant ? "Deixe em branco para manter" : "Senha (ou em branco para gerar)"} 
+                  />
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-slate-400 mb-1 block">Telefone</label>

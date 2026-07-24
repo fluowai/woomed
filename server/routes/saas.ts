@@ -3,9 +3,11 @@ import { Express } from "express";
 import { loadData, saveData } from "../data";
 import { AuthedRequest, requireAuth, requireRoles } from "../middleware";
 import { audit, nowIso, sanitizeUpdate } from "../helpers";
-import { Tenant, SaaSPlan, PlatformOwner } from "../../src/types";
-import { generateTokens } from "../auth";
+import { Tenant, SaaSPlan, PlatformOwner, AppUser } from "../../src/types";
+import { generateTokens, hashPassword } from "../auth";
 import { buildState } from "./index";
+import { isSupabaseRestAvailable, supabaseRestInsert } from "../database";
+import { sendClinicWelcomeEmail } from "../mailer";
 
 export function registerSaaSRoutes(app: Express) {
 
@@ -18,9 +20,10 @@ export function registerSaaSRoutes(app: Express) {
 
   app.post("/api/v2/saas/tenants", requireAuth, requireRoles("super_admin"), async (req: AuthedRequest, res) => {
     const data = await loadData(req.user?.tenantId);
-    const { slug, legalName, tradeName, document, ownerName, ownerEmail, phone, planId } = req.body || {};
+    const { slug, legalName, tradeName, document, ownerName, ownerEmail, phone, planId, ownerPassword } = req.body || {};
     if (!slug || !legalName) return res.status(400).json({ error: "slug e legalName sao obrigatorios." });
     if (data.tenants.find(t => t.slug === slug)) return res.status(409).json({ error: "Ja existe um tenant com este slug." });
+    
     const now = nowIso();
     const tenant: Tenant = {
       id: `tenant-${Date.now()}`,
@@ -29,7 +32,7 @@ export function registerSaaSRoutes(app: Express) {
       tradeName: String(tradeName || legalName).trim(),
       document: document || undefined,
       ownerName: ownerName || undefined,
-      ownerEmail: ownerEmail || undefined,
+      ownerEmail: ownerEmail ? String(ownerEmail).trim().toLowerCase() : undefined,
       phone: phone || undefined,
       status: "trialing",
       planId: planId || undefined,
@@ -40,9 +43,68 @@ export function registerSaaSRoutes(app: Express) {
       createdAt: now,
       updatedAt: now
     };
+
+    let newAppUser: AppUser | null = null;
+    let plainPassword = ownerPassword;
+
+    if (tenant.ownerEmail) {
+      if (!plainPassword) plainPassword = Math.random().toString(36).slice(-8) + 'Aa1!';
+      newAppUser = {
+        id: randomUUID(),
+        email: tenant.ownerEmail,
+        name: tenant.ownerName || "Administrador",
+        role: "admin",
+        isActive: true,
+        tenantId: tenant.id
+      };
+    }
+
+    if (isSupabaseRestAvailable()) {
+      try {
+        await supabaseRestInsert("tenants", {
+          id: tenant.id,
+          slug: tenant.slug,
+          legal_name: tenant.legalName,
+          trade_name: tenant.tradeName,
+          document: tenant.document || null,
+          owner_email: tenant.ownerEmail || null,
+          phone: tenant.phone || null,
+          status: tenant.status,
+          plan_id: tenant.planId || null,
+          timezone: tenant.timezone,
+          locale: tenant.locale,
+          settings: tenant.settings,
+          trial_ends_at: tenant.trialEndsAt || null
+        });
+
+        if (newAppUser) {
+          await supabaseRestInsert("users", {
+            id: newAppUser.id,
+            tenant_id: tenant.id,
+            email: newAppUser.email,
+            name: newAppUser.name,
+            password_hash: hashPassword(plainPassword),
+            role: "admin",
+            specialty: null,
+            is_active: true,
+            mfa_enabled: false
+          });
+        }
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : "Erro desconhecido";
+        return res.status(500).json({ error: `Nao foi possivel criar a clinica no Supabase REST: ${detail}` });
+      }
+    }
+
     data.tenants.unshift(tenant);
+    if (newAppUser) data.users.push(newAppUser);
     await audit(data, req.user!, "create", "saas_tenant", tenant.id, `${tenant.tradeName} (${tenant.slug})`);
     await saveData(data);
+
+    if (tenant.ownerEmail && plainPassword) {
+      await sendClinicWelcomeEmail(tenant.ownerEmail, plainPassword, tenant.tradeName);
+    }
+
     res.json({ tenant });
   });
 
