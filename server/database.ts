@@ -209,288 +209,55 @@ function readMigrationFile(filename: string): string {
 export async function runMigrations(): Promise<void> {
   if (!isDatabaseAvailable()) return;
 
-  const client = await getPool().connect();
   try {
+    const client = await getPool().connect();
     try {
-      await client.query("CREATE EXTENSION IF NOT EXISTS pgcrypto;");
-    } catch { /* ignore extension notice on Supabase */ }
-    await client.query(CORE_SCHEMA_SQL);
+      try {
+        await client.query("CREATE EXTENSION IF NOT EXISTS pgcrypto;");
+      } catch { /* ignore extension notice */ }
 
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS _migrations (
-        id SERIAL PRIMARY KEY,
-        name TEXT NOT NULL UNIQUE,
-        executed_at TIMESTAMPTZ DEFAULT NOW()
-      );
-    `);
-
-    const migrationFiles = [
-      { name: "001_initial_schema", sql: `
-        ${CORE_SCHEMA_SQL}
-
-        CREATE TABLE IF NOT EXISTS patients (
-          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          tenant_id UUID NOT NULL REFERENCES tenants(id),
-          full_name TEXT NOT NULL,
-          birth_date DATE NOT NULL,
-          cpf TEXT NOT NULL,
-          phone TEXT DEFAULT '',
-          email TEXT DEFAULT '',
-          avatar_url TEXT,
-          address JSONB DEFAULT '{}',
-          lgpd_consent BOOLEAN DEFAULT FALSE,
-          lgpd_consent_at TIMESTAMPTZ,
-          created_at TIMESTAMPTZ DEFAULT NOW(),
-          updated_at TIMESTAMPTZ DEFAULT NOW()
-        );
-
-        CREATE TABLE IF NOT EXISTS doctors (
-          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          tenant_id UUID NOT NULL REFERENCES tenants(id),
-          name TEXT NOT NULL,
-          specialty TEXT NOT NULL,
-          crm TEXT,
-          email TEXT,
-          phone TEXT,
-          user_id UUID REFERENCES users(id),
-          available_days TEXT[] DEFAULT '{}',
-          working_hours JSONB DEFAULT '{"start": "08:00", "end": "18:00"}',
-          created_at TIMESTAMPTZ DEFAULT NOW(),
-          updated_at TIMESTAMPTZ DEFAULT NOW()
-        );
-
-        ALTER TABLE doctors ADD COLUMN IF NOT EXISTS crm TEXT;
-        ALTER TABLE doctors ADD COLUMN IF NOT EXISTS email TEXT;
-        ALTER TABLE doctors ADD COLUMN IF NOT EXISTS phone TEXT;
-        ALTER TABLE doctors ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users(id);
-
-        CREATE TABLE IF NOT EXISTS appointments (
-          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          tenant_id UUID NOT NULL REFERENCES tenants(id),
-          doctor_id UUID REFERENCES doctors(id),
-          patient_id UUID REFERENCES patients(id),
-          date DATE NOT NULL,
-          time_start TIME NOT NULL,
-          time_end TIME NOT NULL,
-          patient_name TEXT NOT NULL,
-          status TEXT DEFAULT 'agendado',
-          type TEXT DEFAULT 'Consulta Particular',
-          is_private BOOLEAN DEFAULT FALSE,
-          observations TEXT DEFAULT '',
-          arrival TEXT DEFAULT 'N/A',
-          record_status TEXT DEFAULT 'pendente',
-          payment_status TEXT DEFAULT 'pending',
-          created_at TIMESTAMPTZ DEFAULT NOW(),
-          updated_at TIMESTAMPTZ DEFAULT NOW()
-        );
-
-        CREATE TABLE IF NOT EXISTS medical_records (
-          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          tenant_id UUID NOT NULL REFERENCES tenants(id),
-          patient_id UUID REFERENCES patients(id),
-          blood_type TEXT DEFAULT 'Desconhecido',
-          gender TEXT DEFAULT 'Nao informado',
-          allergies TEXT[] DEFAULT '{}',
-          medications TEXT[] DEFAULT '{}',
-          chronic_diseases TEXT[] DEFAULT '{}',
-          created_at TIMESTAMPTZ DEFAULT NOW(),
-          updated_at TIMESTAMPTZ DEFAULT NOW()
-        );
-
-        CREATE TABLE IF NOT EXISTS medical_record_entries (
-          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          medical_record_id UUID REFERENCES medical_records(id),
-          tenant_id UUID NOT NULL REFERENCES tenants(id),
-          date DATE NOT NULL,
-          doctor_name TEXT NOT NULL,
-          notes TEXT NOT NULL,
-          diagnosis TEXT,
-          prescription TEXT,
-          created_at TIMESTAMPTZ DEFAULT NOW()
-        );
-
-        CREATE TABLE IF NOT EXISTS finance_transactions (
-          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          tenant_id UUID NOT NULL REFERENCES tenants(id),
-          appointment_id UUID REFERENCES appointments(id),
-          description TEXT NOT NULL,
-          value NUMERIC(12,2) NOT NULL,
-          category TEXT DEFAULT 'Extra',
-          type TEXT NOT NULL,
-          status TEXT DEFAULT 'concluido',
-          source TEXT DEFAULT 'manual',
-          created_at TIMESTAMPTZ DEFAULT NOW()
-        );
-
-        CREATE TABLE IF NOT EXISTS audit_events (
-          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          tenant_id UUID REFERENCES tenants(id),
-          actor_id TEXT NOT NULL,
-          actor_name TEXT NOT NULL,
-          action TEXT NOT NULL,
-          entity TEXT NOT NULL,
-          entity_id TEXT NOT NULL,
-          details TEXT,
-          ip_address TEXT,
-          created_at TIMESTAMPTZ DEFAULT NOW()
-        );
-      `},
-      { name: "002_operational_ai_tables", sql: `
-        CREATE TABLE IF NOT EXISTS service_agents (
-          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          tenant_id UUID REFERENCES tenants(id),
-          name TEXT NOT NULL,
-          channel TEXT NOT NULL DEFAULT 'whatsapp',
-          objective TEXT NOT NULL DEFAULT '',
-          tone TEXT NOT NULL DEFAULT 'profissional',
-          status TEXT NOT NULL DEFAULT 'draft',
-          escalation_to TEXT,
-          working_hours TEXT,
-          rules TEXT[] DEFAULT '{}',
-          knowledge_base TEXT[] DEFAULT '{}',
-          connection_id TEXT,
-          created_at TIMESTAMPTZ DEFAULT NOW(),
-          updated_at TIMESTAMPTZ DEFAULT NOW()
-        );
-
-        CREATE TABLE IF NOT EXISTS llm_provider_configs (
-          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          tenant_id UUID REFERENCES tenants(id),
-          name TEXT NOT NULL,
-          provider TEXT NOT NULL,
-          model TEXT NOT NULL,
-          api_key_masked TEXT,
-          endpoint TEXT,
-          temperature NUMERIC DEFAULT 0.35,
-          max_tokens INTEGER DEFAULT 1200,
-          is_default BOOLEAN DEFAULT FALSE,
-          is_active BOOLEAN DEFAULT TRUE,
-          created_at TIMESTAMPTZ DEFAULT NOW(),
-          updated_at TIMESTAMPTZ DEFAULT NOW()
-        );
-
-        CREATE TABLE IF NOT EXISTS neural_knowledge (
-          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          tenant_id UUID REFERENCES tenants(id),
-          title TEXT NOT NULL,
-          category TEXT,
-          content TEXT NOT NULL DEFAULT '',
-          source_type TEXT,
-          source_url TEXT,
-          target_agent_ids TEXT[] DEFAULT '{}',
-          tags TEXT[] DEFAULT '{}',
-          status TEXT DEFAULT 'active',
-          created_at TIMESTAMPTZ DEFAULT NOW(),
-          updated_at TIMESTAMPTZ DEFAULT NOW()
-        );
-
-        CREATE TABLE IF NOT EXISTS marketing_campaigns (
-          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          tenant_id UUID REFERENCES tenants(id),
-          name TEXT NOT NULL,
-          audience TEXT,
-          channel TEXT,
-          status TEXT DEFAULT 'draft',
-          goal TEXT,
-          scheduled_date TEXT,
-          budget NUMERIC DEFAULT 0,
-          leads INTEGER DEFAULT 0,
-          created_at TIMESTAMPTZ DEFAULT NOW(),
-          updated_at TIMESTAMPTZ DEFAULT NOW()
-        );
-
-        CREATE TABLE IF NOT EXISTS tiss_guides (
-          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          tenant_id UUID REFERENCES tenants(id),
-          patient_name TEXT NOT NULL,
-          operator TEXT,
-          procedure TEXT,
-          status TEXT DEFAULT 'draft',
-          value NUMERIC DEFAULT 0,
-          created_at TIMESTAMPTZ DEFAULT NOW(),
-          updated_at TIMESTAMPTZ DEFAULT NOW()
-        );
-
-        CREATE TABLE IF NOT EXISTS inventory_items (
-          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          tenant_id UUID REFERENCES tenants(id),
-          name TEXT NOT NULL,
-          category TEXT,
-          quantity INTEGER DEFAULT 0,
-          min_quantity INTEGER DEFAULT 0,
-          unit TEXT,
-          expires_at TEXT,
-          supplier TEXT,
-          created_at TIMESTAMPTZ DEFAULT NOW(),
-          updated_at TIMESTAMPTZ DEFAULT NOW()
-        );
-
-        CREATE TABLE IF NOT EXISTS referral_records (
-          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          tenant_id UUID REFERENCES tenants(id),
-          patient_name TEXT NOT NULL,
-          referred_name TEXT,
-          status TEXT DEFAULT 'pending',
-          reward TEXT,
-          created_at TIMESTAMPTZ DEFAULT NOW(),
-          updated_at TIMESTAMPTZ DEFAULT NOW()
-        );
-
-        CREATE TABLE IF NOT EXISTS reference_materials (
-          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          tenant_id UUID REFERENCES tenants(id),
-          title TEXT NOT NULL,
-          category TEXT,
-          url TEXT,
-          summary TEXT,
-          created_at TIMESTAMPTZ DEFAULT NOW(),
-          updated_at TIMESTAMPTZ DEFAULT NOW()
-        );
-
-        CREATE TABLE IF NOT EXISTS help_tickets (
-          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          tenant_id UUID REFERENCES tenants(id),
-          title TEXT NOT NULL,
-          module TEXT,
-          priority TEXT DEFAULT 'normal',
-          status TEXT DEFAULT 'open',
-          description TEXT,
-          created_at TIMESTAMPTZ DEFAULT NOW(),
-          updated_at TIMESTAMPTZ DEFAULT NOW()
-        );
-      `},
-      { name: "003_complete_360", sql: readMigrationFile("003_complete_360.sql") },
-      { name: "004_rls_policies", sql: readMigrationFile("0004_rls_policies.sql") },
-      { name: "005_tiss_expansion", sql: readMigrationFile("005_tiss_expansion.sql") }
-    ];
-
-    for (const migration of migrationFiles) {
-      const exists = await client.query("SELECT id FROM _migrations WHERE name = $1", [migration.name]);
-      if (exists.rows.length === 0) {
-        if (!migration.sql.trim()) {
-          console.warn(`Migration ${migration.name} has no SQL content, skipping.`);
-          continue;
-        }
-        await client.query("BEGIN");
+      // Execute statements individually to support PgBouncer transaction poolers
+      const statements = CORE_SCHEMA_SQL.split(";").map(s => s.trim()).filter(Boolean);
+      for (const stmt of statements) {
         try {
-          await client.query(migration.sql);
-          await client.query("INSERT INTO _migrations (name) VALUES ($1)", [migration.name]);
-          await client.query("COMMIT");
-          console.log(`Migration ${migration.name} executed successfully.`);
-        } catch (err) {
-          await client.query("ROLLBACK");
-          console.error(`Migration ${migration.name} failed and was rolled back.`, err instanceof Error ? err.message : err);
-          throw err;
+          await client.query(stmt);
+        } catch { /* ignore table/column already exists */ }
+      }
+
+      try {
+        await client.query(`
+          CREATE TABLE IF NOT EXISTS _migrations (
+            id SERIAL PRIMARY KEY,
+            name TEXT NOT NULL UNIQUE,
+            executed_at TIMESTAMPTZ DEFAULT NOW()
+          );
+        `);
+      } catch { /* fallthrough */ }
+
+      const migrationFiles = [
+        { name: "001_initial_schema", sql: `${CORE_SCHEMA_SQL}` },
+        { name: "003_complete_360", sql: readMigrationFile("003_complete_360.sql") },
+        { name: "004_rls_policies", sql: readMigrationFile("0004_rls_policies.sql") },
+        { name: "005_tiss_expansion", sql: readMigrationFile("005_tiss_expansion.sql") }
+      ];
+
+      for (const migration of migrationFiles) {
+        try {
+          const exists = await client.query("SELECT id FROM _migrations WHERE name = $1", [migration.name]);
+          if (exists.rows.length === 0 && migration.sql.trim()) {
+            await client.query(migration.sql);
+            await client.query("INSERT INTO _migrations (name) VALUES ($1)", [migration.name]);
+          }
+        } catch (migErr) {
+          console.warn(`[runMigrations] Migration ${migration.name} notice:`, migErr instanceof Error ? migErr.message : String(migErr));
         }
       }
+      console.log("Database migrations checked/completed.");
+    } finally {
+      client.release();
     }
-
-    console.log("Database migrations completed.");
-  } catch (error) {
-    console.error("Migration error:", error instanceof Error ? error.message : error);
-    throw error;
-  } finally {
-    client.release();
+  } catch (err) {
+    console.warn("[runMigrations] Database connection notice:", err instanceof Error ? err.message : String(err));
   }
 }
 

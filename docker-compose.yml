@@ -2,10 +2,10 @@ version: "3.8"
 
 services:
   api:
-    image: ghcr.io/fluowai/consultio-api:latest
+    image: ghcr.io/fluowai/woomed-api:latest
     environment:
       NODE_ENV: production
-      PORT: "3000"
+      PORT: "5173"
       APP_URL: "https://woomed.wootech.com.br"
       ALLOWED_ORIGINS: "https://woomed.wootech.com.br"
       CORS_ORIGIN: "https://woomed.wootech.com.br"
@@ -43,10 +43,10 @@ services:
         - "traefik.http.routers.woomed-api.entrypoints=websecure"
         - "traefik.http.routers.woomed-api.tls.certresolver=letsencryptresolver"
         - "traefik.http.routers.woomed-api.priority=200"
-        - "traefik.http.services.woomed-api.loadbalancer.server.port=3000"
+        - "traefik.http.services.woomed-api.loadbalancer.server.port=5173"
 
   frontend:
-    image: ghcr.io/fluowai/consultio-frontend:latest
+    image: ghcr.io/fluowai/woomed-frontend:latest
     environment:
       VITE_API_URL: "/api"
       VITE_SUPABASE_URL: "https://fmhmmayrlsgdmxabosou.supabase.co"
@@ -66,7 +66,7 @@ services:
         - "traefik.http.services.woomed.loadbalancer.server.port=80"
 
   whatsmeow-bridge:
-    image: ghcr.io/fluowai/consultio-whatsmeow:latest
+    image: ghcr.io/fluowai/woomed-whatsmeow:latest
     environment:
       PORT: "8080"
       WHATSMEOW_DATA_DIR: "/app/data"

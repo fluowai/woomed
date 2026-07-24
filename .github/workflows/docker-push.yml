@@ -24,15 +24,15 @@ jobs:
         include:
           - name: frontend
             file: Dockerfile.frontend
-            image: consultio-frontend
+            image: woomed-frontend
             context: .
           - name: api
             file: Dockerfile.api
-            image: consultio-api
+            image: woomed-api
             context: .
           - name: whatsmeow
             file: ./whatsmeow-bridge/Dockerfile
-            image: consultio-whatsmeow
+            image: woomed-whatsmeow
             context: ./whatsmeow-bridge
     steps:
       - uses: actions/checkout@v4
