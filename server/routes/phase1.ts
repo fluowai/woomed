@@ -442,7 +442,7 @@ export function registerPhase1Routes(app: Express) {
     res.json(req.user);
   });
 
-  app.get("/api/auth/users", requireAuth, requireRoles("admin"), async (_req, res) => {
+  app.get("/api/auth/users", requireAuth, requireRoles("admin"), async (req: AuthedRequest, res) => {
     const data = await loadData(req.user?.tenantId);
     res.json(data.users.map(u => ({ id: u.id, name: u.name, role: u.role, specialty: u.specialty })));
   });

@@ -43,7 +43,7 @@ export function registerAgentRoutes(app: Express) {
   });
 
   // Actions
-  app.get("/api/v2/agents/actions", requireAuth, async (_req, res) => {
+  app.get("/api/v2/agents/actions", requireAuth, async (req: AuthedRequest, res) => {
     const data = await loadData(req.user?.tenantId);
     const rt = runtimeOf(data);
     res.json({ actions: rt.actions });
@@ -55,7 +55,7 @@ export function registerAgentRoutes(app: Express) {
   });
 
   // Human handoff / AI pause controls
-  app.get("/api/v2/agents/conversation-controls", requireAuth, async (_req, res) => {
+  app.get("/api/v2/agents/conversation-controls", requireAuth, async (req: AuthedRequest, res) => {
     const data = await loadData(req.user?.tenantId);
     res.json({ controls: data.agentConversationControls || [] });
   });
@@ -141,7 +141,7 @@ export function registerAgentRoutes(app: Express) {
   });
 
   // Procedure catalog used by procedure/beauty/aesthetics agents
-  app.get("/api/v2/agents/procedures", requireAuth, async (_req, res) => {
+  app.get("/api/v2/agents/procedures", requireAuth, async (req: AuthedRequest, res) => {
     const data = await loadData(req.user?.tenantId);
     res.json({ procedures: data.procedureCatalog || [] });
   });
@@ -188,7 +188,7 @@ export function registerAgentRoutes(app: Express) {
   });
 
   // Metrics
-  app.get("/api/v2/agents/metrics", requireAuth, async (_req, res) => {
+  app.get("/api/v2/agents/metrics", requireAuth, async (req: AuthedRequest, res) => {
     const data = await loadData(req.user?.tenantId);
     const rt = runtimeOf(data);
     const agents = data.serviceAgents.filter(a => a.status === "active");
@@ -245,7 +245,7 @@ export function registerAgentRoutes(app: Express) {
   });
 
   // Pipeline summary (for dashboard)
-  app.get("/api/v2/agents/pipeline", requireAuth, async (_req, res) => {
+  app.get("/api/v2/agents/pipeline", requireAuth, async (req: AuthedRequest, res) => {
     const data = await loadData(req.user?.tenantId);
     const rt = runtimeOf(data);
 

@@ -15,7 +15,7 @@ export function PwaInstallPrompt() {
   useEffect(() => {
     if (window.matchMedia('(display-mode: standalone)').matches) {
       setIsInstalled(true);
-      return;
+      return undefined;
     }
 
     const handler = (e: Event) => {

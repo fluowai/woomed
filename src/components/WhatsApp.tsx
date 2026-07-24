@@ -88,7 +88,7 @@ function useWhatsAppRealtime(token: string | null, onEvent: (event: SocketEvent)
   onEventRef.current = onEvent;
 
   useEffect(() => {
-    if (!token) return;
+    if (!token) return undefined;
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const socket = new WebSocket(`${protocol}//${window.location.host}/api/whatsapp/ws?token=${encodeURIComponent(token)}`);

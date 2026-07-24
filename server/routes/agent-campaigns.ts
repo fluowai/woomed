@@ -20,7 +20,7 @@ interface CampaignAgent {
 
 export function registerAgentCampaignRoutes(app: Express) {
   // List campaigns
-  app.get("/api/v2/agent-campaigns", requireAuth, async (_req, res) => {
+  app.get("/api/v2/agent-campaigns", requireAuth, async (req: AuthedRequest, res) => {
     const data = await loadData(req.user?.tenantId);
     const campaigns = (data as any).agentCampaigns || [];
     res.json({ campaigns });
@@ -157,7 +157,7 @@ export function registerAgentCampaignRoutes(app: Express) {
   });
 
   // No-show auto-reminder: find appointments that are near and send reminder
-  app.post("/api/v2/agent-campaigns/no-show-prevention", requireAuth, async (_req, res) => {
+  app.post("/api/v2/agent-campaigns/no-show-prevention", requireAuth, async (req: AuthedRequest, res) => {
     const data = await loadData(req.user?.tenantId);
     const now = new Date();
     const today = nowIso().slice(0, 10);

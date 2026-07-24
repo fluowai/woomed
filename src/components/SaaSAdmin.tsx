@@ -159,6 +159,39 @@ export default function SaaSAdmin({ token, tenants, plans, onRefresh, onAccessTe
     try {
       await apiDelete(`/api/v2/saas/tenants/${id}`, token);
       showToast('success', `Clinica ${name} removida.`);
+      onRefresh();
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Erro ao remover clinica.');
+    }
+  };
+
+  // Plan CRUD
+  const openCreatePlan = () => {
+    setEditingPlan(null);
+    setPlanForm({ code: '', name: '', description: '', priceCents: 0, currency: 'BRL', billingInterval: 'month', users: 1, patients: 100, whatsapp: false, ai: false });
+    setShowPlanModal(true);
+  };
+
+  const openEditPlan = (plan: SaaSPlan) => {
+    setEditingPlan(plan);
+    setPlanForm({
+      code: plan.code,
+      name: plan.name,
+      description: plan.description,
+      priceCents: plan.priceCents,
+      currency: plan.currency,
+      billingInterval: plan.billingInterval,
+      users: Number(plan.limits.users) || 1,
+      patients: Number(plan.limits.patients) || 100,
+      whatsapp: Boolean(plan.features.whatsapp),
+      ai: Boolean(plan.features.ai)
+    });
+    setShowPlanModal(true);
+  };
+
+  const togglePlanActive = async (plan: SaaSPlan) => {
+    try {
+      await apiPatch(`/api/v2/saas/plans/${plan.id}`, token, { isActive: !plan.isActive });
       showToast('success', `Plano ${plan.isActive ? 'desativado' : 'ativado'}.`);
       onRefresh();
     } catch (err) {
@@ -174,6 +207,32 @@ export default function SaaSAdmin({ token, tenants, plans, onRefresh, onAccessTe
       onRefresh();
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : 'Erro ao remover plano.');
+    }
+  };
+
+  const savePlan = async () => {
+    try {
+      const body = {
+        code: planForm.code,
+        name: planForm.name,
+        description: planForm.description,
+        priceCents: planForm.priceCents,
+        currency: planForm.currency,
+        billingInterval: planForm.billingInterval,
+        limits: { users: planForm.users, patients: planForm.patients },
+        features: { whatsapp: planForm.whatsapp, ai: planForm.ai }
+      };
+      if (editingPlan) {
+        await apiPatch(`/api/v2/saas/plans/${editingPlan.id}`, token, body);
+        showToast('success', `Plano ${planForm.name} atualizado.`);
+      } else {
+        await apiPost('/api/v2/saas/plans', token, body);
+        showToast('success', `Plano ${planForm.name} criado!`);
+      }
+      setShowPlanModal(false);
+      onRefresh();
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Erro ao salvar plano.');
     }
   };
 

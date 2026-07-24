@@ -286,10 +286,76 @@ export interface NeuralKnowledgeItem {
 
 export interface MarketingCampaign {
   id: string;
-  referredName: string;
-  status: 'invited' | 'scheduled' | 'converted' | 'rewarded';
-  reward: string;
+  name: string;
+  audience?: string;
+  channel?: string;
+  goal?: string;
+  scheduledDate?: string;
+  budget?: number;
+  leads?: number;
+  referredName?: string;
+  status: 'draft' | 'invited' | 'scheduled' | 'converted' | 'rewarded' | 'active' | 'paused' | 'running' | 'finished';
+  reward?: string;
+  createdAt?: string;
+}
+
+export interface TissGuide {
+  id: string;
+  patientId?: string;
+  patientName?: string;
+  operator?: string;
+  healthPlanNumber?: string;
+  operatorRegisterAns?: string;
+  tussCode?: string;
+  procedure?: string;
+  guideType?: string;
+  doctorCrm?: string;
+  doctorCbo?: string;
+  procedureDate?: string;
+  quantity?: number;
+  value?: number;
+  status?: 'draft' | 'submitted' | 'authorized' | 'approved' | 'rejected' | 'pending' | 'paid';
+  guideNumber?: string;
+  authorizationNumber?: string;
+  notes?: string;
   createdAt: string;
+  updatedAt?: string;
+}
+
+export interface InventoryItem {
+  id: string;
+  name: string;
+  category?: string;
+  unit?: string;
+  quantity: number;
+  minQuantity?: number;
+  maxQuantity?: number;
+  cost?: number;
+  supplier?: string;
+  expiresAt?: string;
+  notes?: string;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ReferralRecord {
+  id: string;
+  patientId?: string;
+  patientName?: string;
+  referredName?: string;
+  referredByDoctorId?: string;
+  referredByDoctorName?: string;
+  referredToDoctorId?: string;
+  referredToDoctorName?: string;
+  specialty?: string;
+  reason?: string;
+  reward?: string;
+  status?: 'pending' | 'accepted' | 'completed' | 'cancelled' | 'invited' | 'converted' | 'rewarded';
+  scheduledDate?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt?: string;
 }
 
 export interface ReferenceMaterial {

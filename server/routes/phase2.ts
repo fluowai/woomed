@@ -87,7 +87,7 @@ export function registerPhase2Routes(app: Express) {
   });
 
   // === WAITING LIST ===
-  app.get("/api/v2/waiting-list", requireAuth, async (_req, res) => {
+  app.get("/api/v2/waiting-list", requireAuth, async (req: AuthedRequest, res) => {
     const data = await loadData(req.user?.tenantId);
     res.json(data.waitingList.sort((a, b) => a.created_at?.localeCompare(b.created_at || "") || 0));
   });
@@ -291,7 +291,7 @@ export function registerPhase2Routes(app: Express) {
   });
 
   // === PAYMENT GATEWAY ===
-  app.get("/api/v2/payment-gateway", requireAuth, requireRoles("admin", "finance"), async (_req, res) => {
+  app.get("/api/v2/payment-gateway", requireAuth, requireRoles("admin", "finance"), async (req: AuthedRequest, res) => {
     const data = await loadData(req.user?.tenantId);
     const decryptedConfig = data.paymentGatewayConfig.map(cfg => ({ ...cfg, apiKey: ensureDecrypted(cfg.apiKey), secretKey: cfg.secretKey ? ensureDecrypted(cfg.secretKey) : undefined, webhookSecret: cfg.webhookSecret ? ensureDecrypted(cfg.webhookSecret) : undefined }));
     res.json(decryptedConfig);

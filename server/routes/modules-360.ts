@@ -84,7 +84,7 @@ export function registerModules360Routes(app: Express) {
   // ============================================================
   // NPS / SATISFAÇÃO
   // ============================================================
-  app.get("/api/v2/nps/surveys", requireAuth, async (_req: AuthedRequest, res) => {
+  app.get("/api/v2/nps/surveys", requireAuth, async (req: AuthedRequest, res) => {
     const data = await loadData(req.user?.tenantId);
     res.json(data.npsSurveys || []);
   });
@@ -192,7 +192,7 @@ export function registerModules360Routes(app: Express) {
   // ============================================================
   // LGPD
   // ============================================================
-  app.get("/api/v2/lgpd/consent-templates", requireAuth, async (_req: AuthedRequest, res) => {
+  app.get("/api/v2/lgpd/consent-templates", requireAuth, async (req: AuthedRequest, res) => {
     const data = await loadData(req.user?.tenantId);
     res.json(data.lgpdConsentTemplates || []);
   });
@@ -344,7 +344,7 @@ export function registerModules360Routes(app: Express) {
   // ============================================================
   // AUTOMAÇÃO / LEMBRETES
   // ============================================================
-  app.get("/api/v2/automation/templates", requireAuth, async (_req: AuthedRequest, res) => {
+  app.get("/api/v2/automation/templates", requireAuth, async (req: AuthedRequest, res) => {
     const data = await loadData(req.user?.tenantId);
     res.json(data.automationTemplates || []);
   });
@@ -537,7 +537,7 @@ export function registerModules360Routes(app: Express) {
   // ============================================================
   // PROFISSIONAIS / UNIDADES / SALAS
   // ============================================================
-  app.get("/api/v2/professional-units", requireAuth, async (_req: AuthedRequest, res) => {
+  app.get("/api/v2/professional-units", requireAuth, async (req: AuthedRequest, res) => {
     const data = await loadData(req.user?.tenantId);
     res.json(data.professionalUnits || []);
   });
