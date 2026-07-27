@@ -158,3 +158,18 @@ Implemented complete system rebranding to **Woomed By Wootech** and built the **
 - `npm run test:smoke`: Passed 100%.
 - `npm run build`: Clean compilation with 0 errors.
 
+## 2026-07-26 - WhatsApp Production Resilience & Supabase Migration
+
+### Summary
+Fixed the critical WhatsMeow Webhook port mismatch issue preventing incoming messages, and migrated the WhatsApp module persistence (Connections, Conversations, Messages) from unsafe JSON to Supabase PostgreSQL with Multi-Tenant constraints.
+
+### Key Changes
+1. **Webhook Port Fix (`docker-compose.yml`)**:
+   - Corrected `APP_WEBHOOK_URL` from port `3000` to the actual API port `5173`.
+2. **PostgreSQL Migration (`server/migrations/006_whatsapp_tables.sql`)**:
+   - Created `whatsapp_connections`, `whatsapp_conversations`, and `whatsapp_messages` tables with `tenant_id` foreign keys and `ON DELETE CASCADE` for Multi-Tenant safety.
+3. **Data Service Refactor (`server/data-service.ts`)**:
+   - Registered the new tables in the `TABLES` static mapping and injected them into `loadFullState()` so WhatsApp data is retrieved natively via Supabase.
+
+### Verification
+- `npm run build`: Clean compilation with 0 errors.

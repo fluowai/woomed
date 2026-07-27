@@ -231,6 +231,48 @@ const TABLES = {
     { field: "tags", column: "tags", isArray: true },
     { field: "status", column: "status" },
   ]),
+  whatsappConnections: cfg("whatsapp_connections", "tenant_id", [
+    { field: "name", column: "name" },
+    { field: "phoneNumber", column: "phone_number" },
+    { field: "normalizedPhone", column: "normalized_phone" },
+    { field: "provider", column: "provider" },
+    { field: "status", column: "status" },
+    { field: "deviceJid", column: "device_jid" },
+    { field: "profileImageUrl", column: "profile_image_url" },
+    { field: "qrCode", column: "qr_code" },
+    { field: "error", column: "error" },
+    { field: "lastSyncAt", column: "last_sync_at" },
+  ]),
+  whatsappConversations: cfg("whatsapp_conversations", "tenant_id", [
+    { field: "connectionId", column: "connection_id" },
+    { field: "jid", column: "jid" },
+    { field: "kind", column: "kind" },
+    { field: "phone", column: "phone" },
+    { field: "pushName", column: "push_name" },
+    { field: "groupName", column: "group_name" },
+    { field: "profileImageUrl", column: "profile_image_url" },
+    { field: "lastMessagePreview", column: "last_message_preview" },
+    { field: "unreadCount", column: "unread_count" },
+    { field: "leadName", column: "lead_name" },
+    { field: "participants", column: "participants", isJson: true },
+  ]),
+  whatsappMessages: cfg("whatsapp_messages", "tenant_id", [
+    { field: "connectionId", column: "connection_id" },
+    { field: "conversationId", column: "conversation_id" },
+    { field: "messageId", column: "message_id" },
+    { field: "fromMe", column: "from_me" },
+    { field: "senderJid", column: "sender_jid" },
+    { field: "senderPhone", column: "sender_phone" },
+    { field: "senderDisplayName", column: "sender_display_name" },
+    { field: "body", column: "body" },
+    { field: "type", column: "type" },
+    { field: "mediaUrl", column: "media_url" },
+    { field: "mediaMimeType", column: "media_mime_type" },
+    { field: "mediaFileName", column: "media_file_name" },
+    { field: "mediaSize", column: "media_size" },
+    { field: "status", column: "status" },
+    { field: "timestamp", column: "timestamp" },
+  ]),
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -549,6 +591,9 @@ export class DataService {
       data.medicalTemplates = (await this.findAll<import('../src/types').MedicalTemplate>(TABLES.medicalTemplates, tenantId)) || [];
       data.accountsPayable = (await this.findAll<import('../src/types').AccountsPayable>(TABLES.accountsPayable, tenantId)) || [];
       data.paymentGatewayConfig = (await this.findAll<import('../src/types').PaymentGatewayConfig>(TABLES.paymentGatewayConfig, tenantId)) || [];
+      data.whatsappConnections = (await this.findAll<import('../src/types').WhatsAppConnection>(TABLES.whatsappConnections, tenantId)) || [];
+      data.whatsappConversations = (await this.findAll<import('../src/types').WhatsAppConversation>(TABLES.whatsappConversations, tenantId)) || [];
+      data.whatsappMessages = (await this.findAll<import('../src/types').WhatsAppMessage>(TABLES.whatsappMessages, tenantId)) || [];
 
       try {
         const { query } = await import("./database");

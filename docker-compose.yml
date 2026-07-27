@@ -70,7 +70,7 @@ services:
     environment:
       PORT: "8080"
       WHATSMEOW_DATA_DIR: "/app/data"
-      APP_WEBHOOK_URL: "http://api:3000/api/whatsapp/webhook"
+      APP_WEBHOOK_URL: "http://api:5173/api/whatsapp/webhook"
       WHATSMEOW_WEBHOOK_SECRET: "39c777bdfc47b8fb40198f98fde2f2abb0671c0dafe62a5e3b5008bbe9fc99a4"
     volumes:
       - consultio_wpp:/app/data

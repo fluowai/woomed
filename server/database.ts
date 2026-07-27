@@ -238,7 +238,8 @@ export async function runMigrations(): Promise<void> {
         { name: "001_initial_schema", sql: `${CORE_SCHEMA_SQL}` },
         { name: "003_complete_360", sql: readMigrationFile("003_complete_360.sql") },
         { name: "004_rls_policies", sql: readMigrationFile("0004_rls_policies.sql") },
-        { name: "005_tiss_expansion", sql: readMigrationFile("005_tiss_expansion.sql") }
+        { name: "005_tiss_expansion", sql: readMigrationFile("005_tiss_expansion.sql") },
+        { name: "006_whatsapp_tables", sql: readMigrationFile("006_whatsapp_tables.sql") }
       ];
 
       for (const migration of migrationFiles) {
