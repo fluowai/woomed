@@ -3,27 +3,28 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Search, UserPlus, FileText, Edit2, Phone, Mail, Calendar, CreditCard, MapPin, Upload, Camera, Image as ImageIcon, X } from 'lucide-react';
+import { Search, UserPlus, FileText, Edit2, Phone, Mail, Calendar, CreditCard, MapPin, Upload, Camera, Image as ImageIcon, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Patient } from '../types';
 import React, { useState, useRef, ChangeEvent } from 'react';
+import { usePatients, usePatientMutations } from '../hooks/usePatients';
 
 interface PatientsProps {
-  patients: Patient[];
-  onAddPatient: (newPatient: Patient) => void;
-  onEditPatient: (editedPatient: Patient) => void;
   onViewMedicalRecord: (patientId: string) => void;
   onScheduleForPatient: (patientName: string) => void;
 }
 
 export default function Patients({ 
-  patients, 
-  onAddPatient, 
-  onEditPatient, 
   onViewMedicalRecord,
   onScheduleForPatient
 }: PatientsProps) {
   const [searchTerm, setSearchTerm] = useState('');
+  const [page, setPage] = useState(1);
   const [editingPatientId, setEditingPatientId] = useState<string | null>(null);
+
+  const { data: paginatedData, isLoading } = usePatients(page, 20, searchTerm);
+  const { addPatient, updatePatient, deletePatient } = usePatientMutations();
+  const patients = paginatedData?.patients || [];
+  const totalPages = paginatedData?.totalPages || 1;
   
   // Modal states for CRUD
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -44,11 +45,6 @@ export default function Patients({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   
-  const filteredPatients = patients.filter(p => 
-    p.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    p.cpf.includes(searchTerm)
-  );
-
   const handleAvatarClick = (patientId: string) => {
     setEditingPatientId(patientId);
   };
@@ -61,7 +57,7 @@ export default function Patients({
         const result = reader.result as string;
         const target = patients.find(p => p.id === editingPatientId);
         if (target) {
-          onEditPatient({ ...target, avatarUrl: result });
+          updatePatient.mutate({ id: target.id, data: { ...target, avatarUrl: result } });
         }
         setEditingPatientId(null);
       };
@@ -104,7 +100,7 @@ export default function Patients({
       lgpdConsentAt: new Date().toISOString()
     };
 
-    onAddPatient(newPatient);
+    addPatient.mutate(newPatient);
     setIsCreateOpen(false);
   };
 
@@ -141,7 +137,7 @@ export default function Patients({
       }
     };
 
-    onEditPatient(updatedPatient);
+    updatePatient.mutate({ id: updatedPatient.id, data: updatedPatient });
     setIsEditOpen(false);
     setSelectedPatientForEdit(null);
   };
@@ -185,7 +181,7 @@ export default function Patients({
 
       {/* Mobile Patient Cards */}
       <div className="lg:hidden space-y-3">
-        {filteredPatients.map((patient) => (
+        {patients.map((patient) => (
           <div key={patient.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
             <div className="flex items-start gap-3">
               <div 
@@ -220,7 +216,7 @@ export default function Patients({
             </div>
           </div>
         ))}
-        {filteredPatients.length === 0 && (
+        {patients.length === 0 && (
           <div className="p-10 flex flex-col items-center justify-center text-slate-400 bg-white rounded-2xl border border-slate-200">
             <Search size={36} className="mb-3 opacity-20" />
             <p className="font-bold text-sm">Nenhum paciente encontrado</p>
@@ -232,7 +228,7 @@ export default function Patients({
       {/* Desktop Patient Table */}
       <div className="hidden lg:block bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="p-6 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
-          <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">{filteredPatients.length} PACIENTES ENCONTRADOS</span>
+          <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">{patients.length} PACIENTES ENCONTRADOS</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left">
@@ -246,7 +242,7 @@ export default function Patients({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {filteredPatients.map((patient) => (
+              {patients.map((patient) => (
                 <tr key={patient.id} className="hover:bg-slate-50/80 transition-colors group">
                   <td className="px-8 py-6">
                     <div className="flex items-center gap-4">
@@ -340,13 +336,36 @@ export default function Patients({
             </tbody>
           </table>
           
-          {filteredPatients.length === 0 && (
+          {patients.length === 0 && (
             <div className="p-20 flex flex-col items-center justify-center text-slate-400">
               <Search size={48} className="mb-4 opacity-20" />
               <p className="font-bold">Nenhum paciente cadastrado para sua busca.</p>
               <button className="mt-4 text-teal-600 font-bold hover:underline" onClick={() => setSearchTerm('')}>Limpar busca</button>
             </div>
           )}
+        </div>
+        
+        {/* Pagination Controls */}
+        <div className="flex items-center justify-between p-4 border-t border-slate-100 bg-slate-50">
+          <span className="text-sm font-medium text-slate-500">
+            Página {page} de {totalPages}
+          </span>
+          <div className="flex space-x-2">
+            <button 
+              onClick={() => setPage(p => Math.max(1, p - 1))}
+              disabled={page === 1}
+              className="p-2 rounded-lg bg-white border border-slate-200 text-slate-600 disabled:opacity-50 hover:bg-slate-50"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <button 
+              onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+              disabled={page >= totalPages}
+              className="p-2 rounded-lg bg-white border border-slate-200 text-slate-600 disabled:opacity-50 hover:bg-slate-50"
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
         </div>
       </div>
 

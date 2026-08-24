@@ -75,7 +75,7 @@ export default function SaaSAdmin({ token, tenants, plans, onRefresh, onAccessTe
   // Plan modal
   const [showPlanModal, setShowPlanModal] = useState(false);
   const [editingPlan, setEditingPlan] = useState<SaaSPlan | null>(null);
-  const [planForm, setPlanForm] = useState({ code: '', name: '', description: '', priceCents: 0, currency: 'BRL', billingInterval: 'month' as 'month' | 'year', users: 1, patients: 100, whatsapp: false, ai: false });
+  const [planForm, setPlanForm] = useState({ code: '', name: '', description: '', priceCents: 0, currency: 'BRL', billingInterval: 'month' as 'month' | 'year', users: 1, patients: 100, doctors: 1, agents: 0, whatsappConnections: 0, aiMessagesMonth: 0, features: {} as Record<string, boolean> });
 
   useEffect(() => {
     if (token && activeSection === 'overview') {
@@ -191,7 +191,7 @@ export default function SaaSAdmin({ token, tenants, plans, onRefresh, onAccessTe
   // Plan CRUD
   const openCreatePlan = () => {
     setEditingPlan(null);
-    setPlanForm({ code: '', name: '', description: '', priceCents: 0, currency: 'BRL', billingInterval: 'month', users: 1, patients: 100, whatsapp: false, ai: false });
+    setPlanForm({ code: '', name: '', description: '', priceCents: 0, currency: 'BRL', billingInterval: 'month', users: 1, patients: 100, doctors: 1, agents: 0, whatsappConnections: 0, aiMessagesMonth: 0, features: {} as Record<string, boolean> });
     setShowPlanModal(true);
   };
 
@@ -206,8 +206,11 @@ export default function SaaSAdmin({ token, tenants, plans, onRefresh, onAccessTe
       billingInterval: plan.billingInterval,
       users: Number(plan.limits.users) || 1,
       patients: Number(plan.limits.patients) || 100,
-      whatsapp: Boolean(plan.features.whatsapp),
-      ai: Boolean(plan.features.ai)
+      doctors: Number(plan.limits.doctors) || 1,
+      agents: Number(plan.limits.agents) || 0,
+      whatsappConnections: Number(plan.limits.whatsappConnections) || 0,
+      aiMessagesMonth: Number(plan.limits.aiMessagesMonth) || 0,
+      features: (plan.features || {}) as Record<string, boolean>
     });
     setShowPlanModal(true);
   };
@@ -242,8 +245,15 @@ export default function SaaSAdmin({ token, tenants, plans, onRefresh, onAccessTe
         priceCents: planForm.priceCents,
         currency: planForm.currency,
         billingInterval: planForm.billingInterval,
-        limits: { users: planForm.users, patients: planForm.patients },
-        features: { whatsapp: planForm.whatsapp, ai: planForm.ai }
+        limits: { 
+          users: planForm.users, 
+          patients: planForm.patients,
+          doctors: planForm.doctors,
+          agents: planForm.agents,
+          whatsappConnections: planForm.whatsappConnections,
+          aiMessagesMonth: planForm.aiMessagesMonth
+        },
+        features: planForm.features
       };
       if (editingPlan) {
         await apiPatch(`/api/v2/saas/plans/${editingPlan.id}`, token, body);

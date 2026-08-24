@@ -13,6 +13,7 @@ interface PortalAppointment {
   status: string;
   type: string;
   observations?: string;
+  recordStatus?: string;
 }
 
 interface PatientProfile {

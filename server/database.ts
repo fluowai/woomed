@@ -24,6 +24,8 @@ const CORE_SCHEMA_SQL = `
     timezone TEXT DEFAULT 'America/Sao_Paulo',
     locale TEXT DEFAULT 'pt-BR',
     settings JSONB DEFAULT '{}',
+    asaas_customer_id TEXT,
+    asaas_subscription_id TEXT,
     trial_ends_at TIMESTAMPTZ,
     suspended_at TIMESTAMPTZ,
     cancelled_at TIMESTAMPTZ,
@@ -54,6 +56,8 @@ const CORE_SCHEMA_SQL = `
   ALTER TABLE tenants ADD COLUMN IF NOT EXISTS timezone TEXT DEFAULT 'America/Sao_Paulo';
   ALTER TABLE tenants ADD COLUMN IF NOT EXISTS locale TEXT DEFAULT 'pt-BR';
   ALTER TABLE tenants ADD COLUMN IF NOT EXISTS settings JSONB DEFAULT '{}';
+  ALTER TABLE tenants ADD COLUMN IF NOT EXISTS asaas_customer_id TEXT;
+  ALTER TABLE tenants ADD COLUMN IF NOT EXISTS asaas_subscription_id TEXT;
   ALTER TABLE tenants ADD COLUMN IF NOT EXISTS trial_ends_at TIMESTAMPTZ;
   ALTER TABLE tenants ADD COLUMN IF NOT EXISTS suspended_at TIMESTAMPTZ;
   ALTER TABLE tenants ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMPTZ;
@@ -239,7 +243,10 @@ export async function runMigrations(): Promise<void> {
         { name: "003_complete_360", sql: readMigrationFile("003_complete_360.sql") },
         { name: "004_rls_policies", sql: readMigrationFile("0004_rls_policies.sql") },
         { name: "005_tiss_expansion", sql: readMigrationFile("005_tiss_expansion.sql") },
-        { name: "006_whatsapp_tables", sql: readMigrationFile("006_whatsapp_tables.sql") }
+        { name: "006_whatsapp_tables", sql: readMigrationFile("006_whatsapp_tables.sql") },
+        { name: "007_specialty_engine", sql: readMigrationFile("007_specialty_engine.sql") },
+        { name: "008_phase2_to_5_schemas", sql: readMigrationFile("008_phase2_to_5_schemas.sql") },
+        { name: "009_phase6_and_7", sql: readMigrationFile("009_phase6_and_7.sql") }
       ];
 
       for (const migration of migrationFiles) {

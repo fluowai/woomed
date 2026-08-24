@@ -13,6 +13,7 @@ import { nowIso } from "./helpers";
 const DEFAULT_TENANT = "single-tenant";
 
 function auditEvent(data: AppData, user: AppUser, action: string, entity: string, entityId: string, details?: string) {
+  if (!data.auditEvents) data.auditEvents = [];
   data.auditEvents.push({ id: randomUUID(), createdAt: nowIso(), actorId: user.id, actorName: user.name, action, entity, entityId, details });
 }
 
@@ -296,7 +297,39 @@ export class DataService {
       const json = await this.json;
       return tenantId ? json.patients.filter((p: any) => p.tenantId === tenantId) : json.patients;
     }
-    return pg.findAll<Patient>(TABLES.patients, tenantId);
+    const { eq } = await import('drizzle-orm');
+    const { db } = await import('./db');
+    const { patients } = await import('./schema');
+    
+    let query = db.select().from(patients);
+    if (tenantId) {
+      query = query.where(eq(patients.tenantId, tenantId)) as any;
+    }
+    
+    const results = await query;
+    return results.map(r => ({
+      id: r.id,
+      tenantId: r.tenantId || undefined,
+      fullName: r.fullName || '',
+      birthDate: r.birthDate || '',
+      cpf: r.cpf || '',
+      phone: r.phone || '',
+      email: r.email || '',
+      avatarUrl: r.avatarUrl || undefined,
+      address: r.address ? JSON.parse(r.address) : undefined,
+      healthPlan: r.healthPlan || undefined,
+      healthPlanNumber: r.healthPlanNumber || undefined,
+      emergencyContact: r.emergencyContact || undefined,
+      emergencyPhone: r.emergencyPhone || undefined,
+      responsibleName: r.responsibleName || undefined,
+      responsibleCpf: r.responsibleCpf || undefined,
+      notes: r.notes || undefined,
+      lgpdConsent: r.lgpdConsent === 'true',
+      lgpdConsentAt: r.lgpdConsentAt || undefined,
+      lgpdConsentVersion: r.lgpdConsentVersion || undefined,
+      createdAt: r.createdAt?.toISOString() || new Date().toISOString(),
+      updatedAt: r.updatedAt?.toISOString() || new Date().toISOString(),
+    })) as unknown as Patient[];
   }
 
   async createPatient(data: Patient, user: AppUser, tenantId?: string): Promise<Patient> {
@@ -390,7 +423,35 @@ export class DataService {
       const json = await this.json;
       return tenantId ? json.appointments.filter((a: any) => a.tenantId === tenantId) : json.appointments;
     }
-    return pg.findAll<Appointment>(TABLES.appointments, tenantId);
+    const { eq } = await import('drizzle-orm');
+    const { db } = await import('./db');
+    const { appointments } = await import('./schema');
+    
+    let query = db.select().from(appointments);
+    if (tenantId) {
+      query = query.where(eq(appointments.tenantId, tenantId)) as any;
+    }
+    
+    const results = await query;
+    return results.map(r => ({
+      id: r.id,
+      tenantId: r.tenantId || undefined,
+      doctorId: r.doctorId || '',
+      patientId: r.patientId || '',
+      date: r.date || '',
+      timeStart: r.timeStart || '',
+      timeEnd: r.timeEnd || '',
+      patientName: r.patientName || '',
+      status: r.status || 'agendado',
+      type: r.type || '',
+      isPrivate: r.isPrivate === 'true',
+      observations: r.observations || undefined,
+      arrival: r.arrival || undefined,
+      recordStatus: r.recordStatus || undefined,
+      paymentStatus: r.paymentStatus || 'pending',
+      createdAt: r.createdAt?.toISOString() || new Date().toISOString(),
+      updatedAt: r.updatedAt?.toISOString() || new Date().toISOString(),
+    })) as unknown as Appointment[];
   }
 
   async createAppointment(data: Appointment, user: AppUser, tenantId?: string): Promise<Appointment> {

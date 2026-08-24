@@ -62,6 +62,7 @@ export async function registerConsent(
 
   const data = await loadData();
   audit(data, user, granted ? "lgpd_consent_granted" : "lgpd_consent_revoked", "lgpd_consent", patientId, `${consentType}:${granted}`);
+  if (!data.auditEvents) data.auditEvents = [];
   data.auditEvents.push({
     id: randomUUID(),
     createdAt: new Date().toISOString(),

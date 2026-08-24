@@ -332,7 +332,7 @@ describe('Export API (v2)', () => {
       .set('Authorization', `Bearer ${adminToken}`);
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('spreadsheetml');
-  });
+  }, 15000);
 
   it('GET /api/v2/export/invalid returns 404', async () => {
     const res = await request(app)

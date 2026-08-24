@@ -10,6 +10,7 @@ import { registerRoutes } from "./server/routes/index";
 import { registerSetupRoutes } from "./server/routes/setup";
 import { registerOnboardingRoutes } from "./server/routes/onboarding";
 import { registerPublicRoutes } from "./server/routes/public";
+import { registerWebhookRoutes } from "./server/routes/webhooks";
 import { logger } from "./server/logger";
 import type { Express } from "express";
 
@@ -66,10 +67,12 @@ export function createApp(): Express {
   app.use("/api/v2/auth/change-password", mfaRateLimiter);
   const apiLimiter = rateLimit({ windowMs: 60 * 1000, max: 200, message: { error: "Muitas requisicoes. Tente novamente em 1 minuto." }, standardHeaders: true, legacyHeaders: false });
   app.use("/api/", apiLimiter);
-  const publicLimiter = rateLimit({ windowMs: 60 * 1000, max: 30, message: { error: "Muitas requisicoes. Tente novamente em 1 minuto." }, standardHeaders: true, legacyHeaders: false });
+  const publicLimiter = rateLimit({ windowMs: 60 * 1000, max: 60, message: { error: "Muitas requisicoes. Tente novamente em 1 minuto." }, standardHeaders: true, legacyHeaders: false });
   app.use("/api/v2/public/", publicLimiter);
-  app.use("/api/v2/portal/", publicLimiter);
-  app.use("/api/v2/setup/", publicLimiter);
+  const portalLimiter = rateLimit({ windowMs: 60 * 1000, max: 60, message: { error: "Muitas requisicoes. Tente novamente em 1 minuto." }, standardHeaders: true, legacyHeaders: false });
+  app.use("/api/v2/portal/", portalLimiter);
+  const setupLimiter = rateLimit({ windowMs: 60 * 1000, max: 60, message: { error: "Muitas requisicoes. Tente novamente em 1 minuto." }, standardHeaders: true, legacyHeaders: false });
+  app.use("/api/v2/setup/", setupLimiter);
 
   // Unauthenticated routes
   registerSetupRoutes(app);
@@ -77,6 +80,9 @@ export function createApp(): Express {
 
   // Public routes (no auth, public scheduling + patient portal)
   registerPublicRoutes(app);
+  
+  // Webhooks
+  registerWebhookRoutes(app);
 
   // Serve uploaded files
   app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
@@ -92,6 +98,7 @@ export async function registerAllRoutes(app: Express, httpServer?: import("http"
   const { registerSaaSRoutes } = await import("./server/routes/saas");
   const { registerCrmRoutes } = await import("./server/routes/crm");
   const { registerModules360Routes } = await import("./server/routes/modules-360");
+  const { registerSpecialtiesRoutes } = await import("./server/routes/specialties");
 
   registerRoutes(app);
   if (httpServer) registerWhatsAppRoutes(app, httpServer);
@@ -101,6 +108,7 @@ export async function registerAllRoutes(app: Express, httpServer?: import("http"
   registerSaaSRoutes(app);
   registerCrmRoutes(app);
   registerModules360Routes(app);
+  registerSpecialtiesRoutes(app);
 }
 
 async function startServer() {
@@ -145,8 +153,8 @@ async function startServer() {
   }
   app.use(errorHandler);
 
-  httpServer.listen(PORT, "0.0.0.0", () => {
-    logger.info(`Server running on http://0.0.0.0:${PORT}`);
+  httpServer.listen(1509, "0.0.0.0", () => {
+    logger.info(`Server running on http://0.0.0.0:1509`);
   });
 
   // Database Initialization (non-blocking)
@@ -186,7 +194,8 @@ async function startServer() {
           const { loadData } = await import("./server/data");
           const { callWhatsmeowBridge } = await import("./server/whatsapp-utils");
           const data = await loadData();
-          const connectedSessions = (data.whatsappConnections || []).filter((c: any) => c.status === "connected" || c.status === "connecting");
+          const connections = Array.isArray(data?.whatsappConnections) ? data.whatsappConnections : [];
+          const connectedSessions = connections.filter((c: any) => c.status === "connected" || c.status === "connecting");
           for (const conn of connectedSessions) {
             try {
               const resp = await callWhatsmeowBridge<Record<string, unknown>>(`/connections/${conn.id}/connect`, {

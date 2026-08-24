@@ -70,6 +70,8 @@ export interface Tenant {
   timezone: string;
   locale: string;
   settings: Record<string, unknown>;
+  asaasCustomerId?: string;
+  asaasSubscriptionId?: string;
   trialEndsAt?: string;
   suspendedAt?: string;
   cancelledAt?: string;
@@ -929,3 +931,45 @@ export const DEFAULT_SERVICE_PRICES: ServicePrice[] = [
   { id: 'svc-retorno', name: 'Retorno de Exames', value: 0, category: 'Retornos' },
   { id: 'svc-retorno-simples', name: 'Retorno', value: 0, category: 'Retornos' }
 ];
+// --- Phase 1: Specialty Engine ---
+export interface Specialty {
+  id: string;
+  name: string;
+  title: string;
+  description?: string;
+  active: boolean;
+}
+
+export interface TenantSpecialty {
+  id: string;
+  tenantId: string;
+  specialtyId: string;
+  active: boolean;
+}
+
+export interface SpecialtyFeature {
+  id: string;
+  specialtyId: string;
+  featureKey: string;
+  description?: string;
+  active: boolean;
+}
+// --- Phase 2: Treatment Plans ---
+export interface TreatmentPlan {
+  id: string;
+  tenantId: string;
+  patientId: string;
+  doctorId: string;
+  status: 'draft' | 'presented' | 'accepted' | 'rejected' | 'completed';
+  totalValue: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TreatmentPlanItem {
+  id: string;
+  planId: string;
+  procedure: string;
+  value: number;
+  status: 'pending' | 'completed';
+}

@@ -6,6 +6,7 @@ import { ensureCoreAuthSchema, isDatabaseAvailable, isSupabaseRestAvailable, que
 import { nowIso } from "../helpers";
 import { mergeDefaultPlans } from "../saas-defaults";
 import { AppUser, Tenant } from "../../src/types";
+import { createAsaasCustomer, createAsaasSubscription } from "../asaas";
 
 function slugify(value: string) {
   return value
@@ -109,6 +110,17 @@ export function registerOnboardingRoutes(app: Express) {
       updatedAt: now
     };
 
+    if (process.env.ASAAS_API_KEY && selectedPlan && selectedPlan.priceCents > 0) {
+      try {
+        const asaasCustomer = await createAsaasCustomer(tenant);
+        tenant.asaasCustomerId = asaasCustomer.id;
+        const asaasSubscription = await createAsaasSubscription(asaasCustomer.id, selectedPlan);
+        tenant.asaasSubscriptionId = asaasSubscription.id;
+      } catch (error) {
+        console.error("Falha ao criar assinatura no Asaas:", error);
+      }
+    }
+
     const appUser: AppUser & { email: string; passwordHash: string; pin: string; isActive: boolean } = {
       id: userId,
       tenantId,
@@ -123,8 +135,8 @@ export function registerOnboardingRoutes(app: Express) {
     if (isDatabaseAvailable()) {
       try {
         await query(
-          `INSERT INTO tenants (id, slug, legal_name, trade_name, document, owner_email, phone, status, plan_id, timezone, locale, settings, trial_ends_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, 'trialing', $8, 'America/Sao_Paulo', 'pt-BR', $9, $10)`,
+          `INSERT INTO tenants (id, slug, legal_name, trade_name, document, owner_email, phone, status, plan_id, timezone, locale, settings, asaas_customer_id, asaas_subscription_id, trial_ends_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, 'trialing', $8, 'America/Sao_Paulo', 'pt-BR', $9, $10, $11, $12)`,
           [
             tenant.id,
             tenant.slug,
@@ -135,6 +147,8 @@ export function registerOnboardingRoutes(app: Express) {
             tenant.phone || null,
             tenant.planId || null,
             JSON.stringify(tenant.settings),
+            tenant.asaasCustomerId || null,
+            tenant.asaasSubscriptionId || null,
             tenant.trialEndsAt || null
           ]
         );
@@ -162,6 +176,8 @@ export function registerOnboardingRoutes(app: Express) {
           timezone: "America/Sao_Paulo",
           locale: "pt-BR",
           settings: tenant.settings,
+          asaas_customer_id: tenant.asaasCustomerId || null,
+          asaas_subscription_id: tenant.asaasSubscriptionId || null,
           trial_ends_at: tenant.trialEndsAt || null
         });
         await supabaseRestInsert("users", {
@@ -183,6 +199,7 @@ export function registerOnboardingRoutes(app: Express) {
 
     data.tenants.unshift(tenant);
     data.users.push(appUser);
+    if (!data.auditEvents) data.auditEvents = [];
     data.auditEvents.push({
       id: randomUUID(),
       createdAt: now,

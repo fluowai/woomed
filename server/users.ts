@@ -146,6 +146,7 @@ export async function generateInvite(email: string, role: string, actor: AppUser
   const token = randomUUID();
   const data = await loadData();
   audit(data, actor, "invite", "user_invite", token, `${email} como ${role}`);
+  if (!data.auditEvents) data.auditEvents = [];
   data.auditEvents.push({
     id: randomUUID(),
     createdAt: new Date().toISOString(),

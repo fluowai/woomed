@@ -1,0 +1,41 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1787404714640,
+      "tag": "0000_black_violations",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1787405237660,
+      "tag": "0001_silly_bromley",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1787607679676,
+      "tag": "0002_phase1_specialty_engine",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1787607896229,
+      "tag": "0003_phase2_to_5_schemas",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1787607949873,
+      "tag": "0004_phase6_and_7",
+      "breakpoints": true
+    }
+  ]
+}

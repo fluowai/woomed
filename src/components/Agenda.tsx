@@ -170,33 +170,32 @@ const statusConfig: Record<AppointmentStatus, { label: string; color: string; bg
   desmarcado: { label: 'DESMARCADO', color: 'text-rose-500 bg-rose-50', bg: 'bg-rose-500' },
 };
 
+import { useAppointments, useAppointmentMutations } from '../hooks/useAppointments';
+
 interface AppointmentTableProps {
-  appointments: Appointment[];
-  patients: Patient[];
+  currentDate: string;
   searchTerm: string;
-  onUpdateStatus: (id: string, newStatus: AppointmentStatus) => void;
   onStartConsultation: (id: string, patientName: string) => void;
 }
 
 export function AppointmentTable({ 
-  appointments, 
-  patients, 
+  currentDate,
   searchTerm, 
-  onUpdateStatus, 
   onStartConsultation 
 }: AppointmentTableProps) {
   
+  const [page, setPage] = useState(1);
   const [editingStatusId, setEditingStatusId] = useState<string | null>(null);
 
-  // Filter local search
-  const filtered = appointments.filter(apt => 
-    apt.patientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    apt.type.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const { data: paginatedData, isLoading } = useAppointments(page, 20, searchTerm, currentDate);
+  const { updateAppointment } = useAppointmentMutations();
+  
+  const appointments = paginatedData?.appointments || [];
+  const totalPages = paginatedData?.totalPages || 1;
 
-  const getPatientAvatar = (name: string) => {
-    const match = patients.find(p => p.fullName.toUpperCase() === name.toUpperCase());
-    return match?.avatarUrl;
+  const handleStatusChange = (id: string, newStatus: AppointmentStatus) => {
+    updateAppointment.mutate({ id, data: { status: newStatus } });
+    setEditingStatusId(null);
   };
 
   return (
@@ -218,9 +217,9 @@ export function AppointmentTable({
       </div>
 
       <div className="space-y-3 lg:space-y-4 pb-20 lg:pb-10">
-        {filtered.map((apt) => {
+        {appointments.map((apt) => {
           const config = statusConfig[apt.status] || statusConfig.agendado;
-          const avatarUrl = getPatientAvatar(apt.patientName);
+          const avatarUrl = undefined;
 
           return (
             <div 
@@ -295,7 +294,7 @@ export function AppointmentTable({
                     <select 
                       value={apt.status}
                       onChange={(e) => {
-                        onUpdateStatus(apt.id, e.target.value as AppointmentStatus);
+                        handleStatusChange(apt.id, e.target.value as AppointmentStatus);
                         setEditingStatusId(null);
                       }}
                       onBlur={() => setEditingStatusId(null)}
@@ -364,13 +363,36 @@ export function AppointmentTable({
           );
         })}
 
-        {filtered.length === 0 && (
+        {appointments.length === 0 && (
           <div className="p-20 text-center bg-white border border-slate-200 rounded-[32px]">
             <CalendarIcon size={48} className="mx-auto mb-4 text-slate-300" />
             <h4 className="font-bold text-slate-700">Nenhum atendimento agendado</h4>
             <p className="text-xs text-slate-400 mt-1">Não há compromissos para a data e filtros selecionados.</p>
           </div>
         )}
+      </div>
+
+      {/* Pagination Controls */}
+      <div className="flex items-center justify-between p-4 border-t border-slate-100 bg-slate-50 mt-4 rounded-xl">
+        <span className="text-sm font-medium text-slate-500">
+          Página {page} de {totalPages}
+        </span>
+        <div className="flex space-x-2">
+          <button 
+            onClick={() => setPage(p => Math.max(1, p - 1))}
+            disabled={page === 1}
+            className="p-2 rounded-lg bg-white border border-slate-200 text-slate-600 disabled:opacity-50 hover:bg-slate-50"
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <button 
+            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+            disabled={page >= totalPages}
+            className="p-2 rounded-lg bg-white border border-slate-200 text-slate-600 disabled:opacity-50 hover:bg-slate-50"
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
       </div>
     </div>
   );

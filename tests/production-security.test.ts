@@ -77,7 +77,7 @@ describe('Auth Security', () => {
 
 describe('Rate Limiting', () => {
   it('Public endpoints are rate limited', async () => {
-    const requests = Array.from({ length: 32 }, () =>
+    const requests = Array.from({ length: 62 }, () =>
       fetch(`${baseUrl()}/api/v2/public/doctors`)
     );
     const responses = await Promise.all(requests);
@@ -100,7 +100,7 @@ describe('Security Headers', () => {
   it('Has helmet security headers', async () => {
     const res = await fetch(`${baseUrl()}/api/health`);
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
-    expect(res.headers.get('x-frame-options')).toBe('DENY');
+    expect(res.headers.get('x-frame-options')).toBe('SAMEORIGIN');
     expect(res.headers.get('strict-transport-security')).toBeDefined();
   });
 

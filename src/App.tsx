@@ -419,10 +419,8 @@ export default function App() {
             <div className="flex-1 overflow-hidden relative">
               {viewMode === 'list' ? (
                 <AppointmentTable 
-                  appointments={filteredAppointments}
-                  patients={patients}
+                  currentDate={currentDate}
                   searchTerm={agendaSearch}
-                  onUpdateStatus={actions.handleUpdateAppointmentStatus}
                   onStartConsultation={handleStartConsultation}
                 />
               ) : (
@@ -438,9 +436,6 @@ export default function App() {
       case 'Pacientes':
         return (
           <Patients 
-            patients={patients}
-            onAddPatient={actions.handleAddPatient}
-            onEditPatient={actions.handleEditPatient}
             onViewMedicalRecord={(id) => {
               setActivePatientId(id);
               setActiveView('Prontuários');
