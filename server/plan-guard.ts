@@ -1,20 +1,26 @@
-import { NextFunction, Response } from "express";
+﻿import { NextFunction, Response } from "express";
 import { loadData } from "./data";
 import { mergeDefaultPlans } from "./saas-defaults";
 import { AuthedRequest } from "./middleware";
+import { resolveTenantEntitlement } from "./entitlements";
 
 export function resolveTenantPlan(data: Awaited<ReturnType<typeof loadData>>, tenantId?: string) {
   if (!tenantId || !data) return undefined;
   const tenants = Array.isArray(data.tenants) ? data.tenants : [];
   const tenant = tenants.find(item => item.id === tenantId);
   const plans = mergeDefaultPlans(data.plans);
-  return plans.find(plan => plan.id === tenant?.planId) || plans.find(plan => plan.code === "STARTER");
+  return tenant?.planId ? plans.find(plan => plan.id === tenant.planId) : undefined;
 }
 
 export async function requireFeature(feature: string, req: AuthedRequest, res: Response, next: NextFunction) {
   if (!req.user?.tenantId) return next();
+  if (req.user.role === "super_admin") return next();
   const data = await loadData();
-  const plan = resolveTenantPlan(data, req.user.tenantId);
+  const decision = resolveTenantEntitlement(data, req.user.tenantId);
+  if (!decision.allowed) {
+    return res.status(402).json({ error: decision.reason, code: decision.code });
+  }
+  const plan = decision.plan;
   if (plan && plan.features?.[feature] === false) {
     return res.status(402).json({ error: "Recurso indisponivel no plano atual.", code: "PLAN_FEATURE_DISABLED", feature });
   }
@@ -31,12 +37,21 @@ export type GuardEntity = "users" | "patients" | "doctors" | "agents" | "whatsap
 
 export async function requireLimit(entity: GuardEntity, req: AuthedRequest, res: Response, next: NextFunction) {
   if (!req.user?.tenantId) return next();
+  if (req.user.role === "super_admin") return next();
   const data = await loadData();
-  const plan = resolveTenantPlan(data, req.user.tenantId);
-  const limitKey = entity;
-  const limit = Number(plan?.limits?.[limitKey] || 0);
-  if (!limit) return next();
-  
+  const decision = resolveTenantEntitlement(data, req.user.tenantId);
+  if (!decision.allowed) {
+    return res.status(402).json({ error: decision.reason, code: decision.code });
+  }
+  const plan = decision.plan;
+  if (!plan) return next();
+
+  const rawLimit = plan.limits?.[entity];
+  const limit = Number(rawLimit);
+  if (!Number.isFinite(limit)) {
+    return res.status(402).json({ error: "Limite do plano nao configurado para este recurso.", code: "PLAN_LIMIT_INVALID", entity });
+  }
+
   const users = Array.isArray(data?.users) ? data.users : [];
   const patients = Array.isArray(data?.patients) ? data.patients : [];
   const doctors = Array.isArray(data?.doctors) ? data.doctors : [];
@@ -58,11 +73,11 @@ export async function requireLimit(entity: GuardEntity, req: AuthedRequest, res:
 
   if (count >= limit) {
     const labels: Record<GuardEntity, string> = {
-      users: "usuários de sistema",
+      users: "usuarios de sistema",
       patients: "pacientes",
-      doctors: "médicos/profissionais",
+      doctors: "medicos/profissionais",
       agents: "agentes de IA",
-      whatsapp_connections: "conexões de WhatsApp"
+      whatsapp_connections: "conexoes de WhatsApp"
     };
     return res.status(402).json({
       error: `Limite do plano atingido para ${labels[entity] || entity}. (Limite: ${limit})`,

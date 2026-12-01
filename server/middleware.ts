@@ -2,6 +2,8 @@ import { Request, Response, NextFunction } from "express";
 import { AppUser } from "../src/types";
 import { UserRole } from "../src/types";
 import { verifyToken } from "./auth";
+import { loadData } from "./data";
+import { resolveTenantEntitlement } from "./entitlements";
 
 export type AuthedRequest = Request & { user?: AppUser };
 
@@ -71,6 +73,20 @@ export function resolveUser(token: string): AppUser | null {
   return null;
 }
 
+async function enforceTenantLifecycle(req: AuthedRequest, res: Response, next: NextFunction) {
+  try {
+    if (!req.user?.tenantId || req.user.role === "super_admin") return next();
+    const data = await loadData(req.user.tenantId);
+    const decision = resolveTenantEntitlement(data, req.user.tenantId);
+    if (!decision.allowed) {
+      return res.status(402).json({ error: decision.reason, code: decision.code });
+    }
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
 export function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
   const token = getToken(req);
   const user = token ? resolveUser(token) : null;
@@ -78,7 +94,7 @@ export function requireAuth(req: AuthedRequest, res: Response, next: NextFunctio
     return res.status(401).json({ error: "Sessao invalida ou expirada." });
   }
   req.user = user;
-  next();
+  void enforceTenantLifecycle(req, res, next);
 }
 
 export function optionalAuth(req: AuthedRequest, _res: Response, next: NextFunction) {
