@@ -14,6 +14,28 @@ import {
 } from "../../src/types";
 import { dataService, TABLES } from "../data-service";
 
+function maskSecret(value?: string): string | undefined {
+  if (!value) return undefined;
+  const plain = ensureDecrypted(value);
+  if (!plain) return undefined;
+  return `****${plain.slice(-4)}`;
+}
+
+function publicGatewayConfig(cfg: PaymentGatewayConfig) {
+  const apiKeyPlain = ensureDecrypted(cfg.apiKey);
+  return {
+    provider: cfg.provider,
+    enabled: cfg.enabled,
+    pixKey: cfg.pixKey,
+    hasApiKey: Boolean(cfg.apiKey),
+    apiKeyMasked: apiKeyPlain ? `****${apiKeyPlain.slice(-4)}` : undefined,
+    hasSecretKey: Boolean(cfg.secretKey),
+    secretKeyMasked: maskSecret(cfg.secretKey),
+    hasWebhookSecret: Boolean(cfg.webhookSecret),
+    webhookSecretMasked: maskSecret(cfg.webhookSecret),
+  };
+}
+
 const ALLOWED_MIMES = ["image/jpeg", "image/png", "image/webp", "application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/plain"];
 const ALLOWED_EXTS = [".jpg", ".jpeg", ".png", ".webp", ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".txt"];
 
@@ -316,11 +338,10 @@ export function registerPhase2Routes(app: Express) {
   // === PAYMENT GATEWAY ===
   app.get("/api/v2/payment-gateway", requireAuth, requireRoles("admin", "finance"), async (req: AuthedRequest, res) => {
     const data = await loadData(req.user?.tenantId);
-    const decryptedConfig = data.paymentGatewayConfig.map(cfg => ({ ...cfg, apiKey: ensureDecrypted(cfg.apiKey), secretKey: cfg.secretKey ? ensureDecrypted(cfg.secretKey) : undefined, webhookSecret: cfg.webhookSecret ? ensureDecrypted(cfg.webhookSecret) : undefined }));
-    res.json(decryptedConfig);
+    res.json(data.paymentGatewayConfig.map(publicGatewayConfig));
   });
 
-  app.post("/api/v2/payment-gateway", requireAuth, requireRoles("admin", "finance"), async (req: AuthedRequest, res) => {
+  app.post("/api/v2/payment-gateway", requireAuth, requireRoles("admin"), async (req: AuthedRequest, res) => {
     const parsed = paymentGatewaySchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues.map(e => `${e.path.join(".")}: ${e.message}`).join("; ") });
     const config: PaymentGatewayConfig = { ...parsed.data, enabled: true, apiKey: ensureEncrypted(parsed.data.apiKey), secretKey: parsed.data.secretKey ? ensureEncrypted(parsed.data.secretKey) : undefined, webhookSecret: parsed.data.webhookSecret ? ensureEncrypted(parsed.data.webhookSecret) : undefined };
@@ -329,10 +350,10 @@ export function registerPhase2Routes(app: Express) {
     if (existing >= 0) { data.paymentGatewayConfig[existing] = config; } else { data.paymentGatewayConfig.push(config); }
     await audit(data, req.user!, "configure", "payment_gateway", config.provider, `${config.provider} ${config.enabled ? "ativado" : "desativado"}`);
     await saveData(data);
-    res.json({ config: { ...config, apiKey: ensureDecrypted(config.apiKey), secretKey: config.secretKey ? ensureDecrypted(config.secretKey) : undefined, webhookSecret: config.webhookSecret ? ensureDecrypted(config.webhookSecret) : undefined } });
+    res.json({ config: publicGatewayConfig(config) });
   });
 
-  app.patch("/api/v2/payment-gateway/:provider", requireAuth, requireRoles("admin", "finance"), async (req: AuthedRequest, res) => {
+  app.patch("/api/v2/payment-gateway/:provider", requireAuth, requireRoles("admin"), async (req: AuthedRequest, res) => {
     const data = await loadData(req.user?.tenantId);
     const idx = data.paymentGatewayConfig.findIndex(g => g.provider === req.params.provider);
     if (idx === -1) return res.status(404).json({ error: "Gateway nao encontrado." });
@@ -344,7 +365,7 @@ export function registerPhase2Routes(app: Express) {
     await audit(data, req.user!, "update", "payment_gateway", req.params.provider, data.paymentGatewayConfig[idx].enabled ? "ativado" : "desativado");
     await saveData(data);
     const cfg = data.paymentGatewayConfig[idx];
-    res.json({ config: { ...cfg, apiKey: ensureDecrypted(cfg.apiKey), secretKey: cfg.secretKey ? ensureDecrypted(cfg.secretKey) : undefined, webhookSecret: cfg.webhookSecret ? ensureDecrypted(cfg.webhookSecret) : undefined } });
+    res.json({ config: publicGatewayConfig(cfg) });
   });
 
   app.delete("/api/v2/payment-gateway/:provider", requireAuth, requireRoles("admin"), async (req: AuthedRequest, res) => {
