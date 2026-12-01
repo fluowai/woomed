@@ -1,7 +1,8 @@
 const { Pool } = require('pg');
 const path = require('path');
 // Use project's pg module
-const pool = new Pool({ connectionString: 'postgresql://postgres.fmhmmayrlsgdmxabosou:XJfbFSNB2rXf73TO@aws-1-sa-east-1.pooler.supabase.com:6543/postgres' });
+if (!process.env.DATABASE_URL) { throw new Error('DATABASE_URL nao configurado no ambiente.'); }
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
 (async () => {
     try {

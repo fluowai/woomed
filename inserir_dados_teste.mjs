@@ -5,7 +5,8 @@ import bcrypt from 'bcryptjs';
 const { Pool } = pg;
 
 // Use as configurações do .env do sistema
-const DATABASE_URL = 'postgresql://postgres.fmhmmayrlsgdmxabosou:XJfbFSNB2rXf73TO@aws-1-sa-east-1.pooler.supabase.com:6543/postgres';
+const DATABASE_URL = process.env.DATABASE_URL;
+if (!DATABASE_URL) { throw new Error('DATABASE_URL nao configurado no ambiente.'); }
 const pool = new Pool({ connectionString: DATABASE_URL });
 
 async function run() {

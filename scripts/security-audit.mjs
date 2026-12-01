@@ -70,8 +70,9 @@ if (process.env.NODE_ENV !== "production") {
 
 // Check for weak/default values
 if (env.JWT_SECRET) {
-  const weakSecrets = ["bhj47BqUl6kamMPlO1lTR8gEiiKJNgD8m7acHGwJGwXkS1ywp63fq6pLMEWiCQDwmeB44AId/a4mA+HyJn/J6g=="];
-  check(!weakSecrets.includes(env.JWT_SECRET), "JWT_SECRET não é um valor default/conhecido", "WARN");
+  const leakedSecretHashes = new Set(["ed1d722613339349c17e52a1dad02ee15a3639ab83bee84aea1d1b96f1d94196"]);
+  const jwtHash = createHash("sha256").update(env.JWT_SECRET).digest("hex");
+  check(!leakedSecretHashes.has(jwtHash), "JWT_SECRET não é um valor default/conhecido", "WARN");
 }
 
 // ── 2. Package vulnerabilities ────────────────────────────────────────

@@ -11,21 +11,21 @@ services:
       CORS_ORIGIN: "https://woomed.wootech.com.br"
       
       # Chave JWT unificada com o Supabase (enviada pelo painel)
-      JWT_SECRET: "bhj47BqUl6kamMPlO1lTR8gEiiKJNgD8m7acHGwJGwXkS1ywp63fq6pLMEWiCQDwmeB44AId/a4mA+HyJn/J6g=="
-      ENCRYPTION_MASTER_KEY: "5bed35283ee9ab7757adf67c4734511e20a15ff120ace253cb23e8887ca7bc22"
+      JWT_SECRET: "${JWT_SECRET:-}"
+      ENCRYPTION_MASTER_KEY: "${ENCRYPTION_MASTER_KEY:-}"
       
       # Forçando Pooler IPv4 com pgbouncer=true para evitar travamento em ambientes sem IPv6
-      DATABASE_URL: "postgresql://postgres.fmhmmayrlsgdmxabosou:SMFpB5h8bBz9yulj@aws-1-sa-east-1.pooler.supabase.com:6543/postgres?pgbouncer=true" 
+      DATABASE_URL: "${DATABASE_URL:-}"
       VITE_SUPABASE_URL: "https://fmhmmayrlsgdmxabosou.supabase.co" 
-      VITE_SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZtaG1tYXlybHNnZG14YWJvc291Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwNzU2MzYsImV4cCI6MjA5NTY1MTYzNn0.O5J5wgJH7ordxvlWwmol9OswoNS-TIJjxN6fYOI-K4Q" 
-      SUPABASE_SERVICE_ROLE_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZtaG1tYXlybHNnZG14YWJvc291Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4MDA3NTYzNiwiZXhwIjoyMDk1NjUxNjM2fQ.PvAOXsYhdgtdTXkclkR1LERKxc2c2wLKzXPq3Oa_M9I"
+      VITE_SUPABASE_ANON_KEY: "${VITE_SUPABASE_ANON_KEY:-}"
+      SUPABASE_SERVICE_ROLE_KEY: "${SUPABASE_SERVICE_ROLE_KEY:-}"
 
       # WhatsMeow isolado no container abaixo, mas na mesma stack
       WHATSMEOW_EXTERNAL_URL: "http://whatsmeow-bridge:8080"
-      WHATSMEOW_WEBHOOK_SECRET: "39c777bdfc47b8fb40198f98fde2f2abb0671c0dafe62a5e3b5008bbe9fc99a4"
+      WHATSMEOW_WEBHOOK_SECRET: "${WHATSMEOW_WEBHOOK_SECRET:-}"
       
       PLATFORM_OWNER_EMAIL: "noreplay@wootech.com.br"
-      PLATFORM_OWNER_PASSWORD: "consultiopassword"
+      PLATFORM_OWNER_PASSWORD: "${PLATFORM_OWNER_PASSWORD:-}"
 
     volumes:
       - consultio_api:/app/data
@@ -50,7 +50,7 @@ services:
     environment:
       VITE_API_URL: "/api"
       VITE_SUPABASE_URL: "https://fmhmmayrlsgdmxabosou.supabase.co"
-      VITE_SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZtaG1tYXlybHNnZG14YWJvc291Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwNzU2MzYsImV4cCI6MjA5NTY1MTYzNn0.O5J5wgJH7ordxvlWwmol9OswoNS-TIJjxN6fYOI-K4Q"
+      VITE_SUPABASE_ANON_KEY: "${VITE_SUPABASE_ANON_KEY:-}"
     networks:
       - wootech1
       - woomed-net
@@ -71,7 +71,7 @@ services:
       PORT: "8080"
       WHATSMEOW_DATA_DIR: "/app/data"
       APP_WEBHOOK_URL: "http://api:5173/api/whatsapp/webhook"
-      WHATSMEOW_WEBHOOK_SECRET: "39c777bdfc47b8fb40198f98fde2f2abb0671c0dafe62a5e3b5008bbe9fc99a4"
+      WHATSMEOW_WEBHOOK_SECRET: "${WHATSMEOW_WEBHOOK_SECRET:-}"
     volumes:
       - consultio_wpp:/app/data
     networks:

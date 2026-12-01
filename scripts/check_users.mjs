@@ -1,6 +1,7 @@
 import pg from 'pg';
 const { Pool } = pg;
-const pool = new Pool({ connectionString: 'postgresql://postgres.fmhmmayrlsgdmxabosou:XJfbFSNB2rXf73TO@aws-1-sa-east-1.pooler.supabase.com:6543/postgres' });
+if (!process.env.DATABASE_URL) { throw new Error('DATABASE_URL nao configurado no ambiente.'); }
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
 try {
     const authUsers = await pool.query("SELECT id, email, raw_user_meta_data, created_at, confirmed_at, last_sign_in_at FROM auth.users ORDER BY created_at");
