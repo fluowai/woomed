@@ -219,8 +219,8 @@ export function registerWhatsAppRoutes(app: Express, httpServer: Server) {
     // CRÍTICO: Validar secret em TODOS os ambientes
     const headerSecret = req.header("x-whatsmeow-secret") || "";
     if (!WHATSMEOW_WEBHOOK_SECRET) {
-      console.error("[SECURITY] Webhook recebido mas WHATSMEOW_WEBHOOK_SECRET não configurado");
-      return res.status(500).json({ error: "Webhook inválido: secret não configurado no servidor" });
+      console.error("[SECURITY] Webhook recebido mas WHATSMEOW_WEBHOOK_SECRET nao configurado");
+      return res.status(401).json({ error: "Webhook nao autorizado: secret nao configurado no servidor" });
     }
     if (headerSecret !== WHATSMEOW_WEBHOOK_SECRET) {
       console.error(`[SECURITY] Webhook rejection: secret mismatch from ${req.ip}`);
