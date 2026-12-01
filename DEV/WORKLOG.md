@@ -31,7 +31,7 @@ Resolved 502 Bad Gateway and 504 Gateway Timeout errors occurring during login a
    - Fixed whatsmeow auto-reconnect logic in `server.ts` to safely validate `data.whatsappConnections`.
 
 2. **Master Owner User Creation**:
-   - Created super_admin user `wootechsc@outlook.com` with password `Argo@15077399brsc`.
+   - Created super_admin user `wootechsc@outlook.com` with password `<redacted-sensitive: rotate-required>`.
    - Updated `server/database.ts`, `server/seed.ts`, and local JSON storage (`data/consultio-data.json`) to guarantee fallback seeding as `super_admin`.
 
 ### Verification
@@ -129,14 +129,14 @@ Fixed Content Security Policy (CSP) Google Fonts blocking and `POST /api/v2/auth
 ## 2026-07-22 - Master User (wootechsc@gmail.com) Seeding
 
 ### Summary
-Seeded `wootechsc@gmail.com` with password `Argo@15077399brsc` as `super_admin` across PostgreSQL, `server/seed.ts`, and `data/consultio-data.json`.
+Seeded `wootechsc@gmail.com` with password `<redacted-sensitive: rotate-required>` as `super_admin` across PostgreSQL, `server/seed.ts`, and `data/consultio-data.json`.
 
 ### Key Changes
 1. **Master Email Seeding (`server/database.ts`, `server/seed.ts`, `data/consultio-data.json`)**:
-   - Ensured both `wootechsc@gmail.com` and `wootechsc@outlook.com` are created and updated as `super_admin` with password `Argo@15077399brsc`.
+   - Ensured both `wootechsc@gmail.com` and `wootechsc@outlook.com` are created and updated as `super_admin` with password `<redacted-sensitive: rotate-required>`.
 
 ### Verification
-- `POST /api/v2/auth/login` with `wootechsc@gmail.com` / `Argo@15077399brsc`: HTTP 200 SUCCESS (`role: super_admin`).
+- `POST /api/v2/auth/login` with `wootechsc@gmail.com` / `<redacted-sensitive: rotate-required>`: HTTP 200 SUCCESS (`role: super_admin`).
 - `npm run test:smoke`: 100% Passed.
 
 ## 2026-07-22 - Rebranding (Woomed By Wootech) & SaaS Plan Control
@@ -203,3 +203,35 @@ Completed the comprehensive repository audit (Phase 0) for the evolution into Wo
 
 ### Next Step
 - Initiate Phase 1 (Foundation): Implement Specialty Engine, Feature Flags, and Dynamic Menu capabilities.
+
+## 2026-12-01 - Woomed Healthcare 360: Fase 1 (Mensageria) + P0.9/P0.10
+
+### Resumo
+Concluída a fundação da camada unificada de mensageria e remediados os bloqueadores P0.9
+(segredos de pagamento) e P0.10 (entitlements/ciclo de vida do tenant) da auditoria de pronto.
+
+### Alterações
+- `server/modules/messaging/`: contratos, providers (`legacy_whatsmeow`, `meta`, `waha`) e
+  `MessagingService` (resolução tenant-scoped, idempotência e outbox best-effort).
+- Rewiring de envio em `server/routes/whatsapp.ts` e `server/modules/agent-actions.ts` para a camada unificada.
+- Webhook provider-agnóstico: normalização via `receiveWebhook` para Meta/WAHA e pipeline legado preservado.
+- `WhatsAppProviderKind` e `WhatsAppConnection.provider` passaram a suportar múltiplos provedores.
+- Webhook agora falha fechado com HTTP 401 quando `WHATSMEOW_WEBHOOK_SECRET` não está configurado.
+- P0.10: `server/entitlements.ts` + gate central em `requireAuth`; `plan-guard` fail-closed
+  (plano ausente/inativo, tenant suspenso/cancelado/past_due/trial expirado). Testes em `tests/entitlements.test.ts`.
+- P0.9: GET/POST/PATCH de `payment-gateway` retornam apenas segredos mascarados (últimos 4);
+  escrita restrita a `admin`.
+- P0.1 (parcial): senha de produção redigida de `DEV/WORKLOG.md`. Rotação de credenciais e remoção de
+  segredos do `docker-compose.yml`/histórico Git seguem pendentes de aprovação operacional.
+
+### Verificação
+- `npx tsc --noEmit`: limpo.
+- `tests/entitlements.test.ts`: 15/15.
+- `tests/whatsapp.test.ts`: 6/6.
+- Demais suítes de rotas: regressão verde, exceto timeouts ambientais de worker do Vitest ao rodar em lote.
+- Observação de ambiente: executar testes com `--no-isolate --environment=node` evita
+  `Timeout waiting for worker to respond` neste host Windows.
+
+### Próximo passo
+- P0.1 (rotação + limpeza de segredos no compose/histórico), P0.5 (trilha única de migração/readiness),
+  P0.6 (backup PostgreSQL) e P0.8 (dependências vulneráveis).
