@@ -13,6 +13,7 @@ import { WHATSMEOW_API_URL } from "../config";
 import { processIncomingMessage } from "../modules/agent-router";
 import { enqueueBufferedMessage } from "../modules/message-buffer";
 import { markAiMessage, pauseAi } from "../modules/agent-control";
+import { messagingService } from "../modules/messaging";
 
 import { featureGuard, limitGuard } from "../plan-guard";
 
@@ -182,11 +183,17 @@ export function registerWhatsAppRoutes(app: Express, httpServer: Server) {
     if (!conn) return res.status(404).json({ error: "Conexao nao encontrada." });
     const text = String(body || "").trim();
     if (!text) return res.status(400).json({ error: "Mensagem vazia." });
-    let bridgeMessageId = "";
-    try {
-      const bridgeResp = await callWhatsmeowBridge<Record<string, unknown>>("/messages/send", { method: "POST", body: JSON.stringify({ connectionId: conn.id, to: conv.jid, text }) });
-      bridgeMessageId = firstText(bridgeResp?.messageId, bridgeResp?.id);
-    } catch (e) { if (WHATSMEOW_API_URL) return res.status(502).json({ error: e instanceof Error ? e.message : "Falha ao enviar." }); }
+    const sendResult = await messagingService.send({
+      tenantId: req.user?.tenantId || "",
+      connectionId: conn.id,
+      conversationId: conv.id,
+      to: conv.jid,
+      text,
+    }, { record: false, idempotent: false });
+    const bridgeMessageId = sendResult.providerMessageId || "";
+    if (!sendResult.accepted && WHATSMEOW_API_URL) {
+      return res.status(502).json({ error: sendResult.error || "Falha ao enviar." });
+    }
     const msg = { id: `wa-msg-${Date.now()}`, connectionId: conn.id, conversationId: conv.id, messageId: bridgeMessageId || (await import("crypto")).randomUUID(), fromMe: true, senderJid: conn.deviceJid || `${conn.normalizedPhone}@s.whatsapp.net`, senderPhone: conn.phoneNumber, senderDisplayName: conn.name, body: text, type: "text" as const, timestamp: nowIso(), status: "sent" as const };
     data.whatsappMessages.push(msg);
     conv.lastMessagePreview = text; conv.updatedAt = msg.timestamp; conv.unreadCount = 0;

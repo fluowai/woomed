@@ -3,7 +3,7 @@ import { GEMINI_API_KEY, HAS_GEMINI_KEY, WHATSMEOW_API_URL } from "../config";
 import type { AgentActionType, AgentSession, AgentLead, UrgencyLevel, LeadStage } from "../../src/agent-types";
 import type { Patient, Doctor, Appointment, ServiceAgent } from "../../src/types";
 import { isSlotAvailable, addDays, addMinutes, dayName, timeToMinutes, minutesToTime, nowIso, normalize } from "../helpers";
-import { callWhatsmeowBridge } from "../whatsapp-utils";
+import { messagingService } from "./messaging";
 import { pauseAi } from "./agent-control";
 
 interface ActionResult {
@@ -463,13 +463,15 @@ const enviarLembrete: ActionHandler = async (session, input) => {
       c.connectionId === conn.id && c.normalizedPhone === patient?.phone?.replace(/\D/g, "")
     );
     if (conversation) {
-      try {
-        await callWhatsmeowBridge("/messages/send", {
-          method: "POST",
-          body: JSON.stringify({ connectionId: conn.id, to: conversation.jid, text: message }),
-        });
-      } catch (e) {
-        console.warn("[enviarLembrete] WhatsApp send failed:", e);
+      const sendResult = await messagingService.send({
+        tenantId: "",
+        connectionId: conn.id,
+        conversationId: conversation.id,
+        to: conversation.jid,
+        text: message,
+      });
+      if (!sendResult.accepted) {
+        console.warn("[enviarLembrete] WhatsApp send failed:", sendResult.error);
       }
     }
   }
@@ -504,13 +506,15 @@ const enviarConfirmacao: ActionHandler = async (session, input) => {
       c.connectionId === conn.id && c.normalizedPhone === patient?.phone?.replace(/\D/g, "")
     );
     if (conversation) {
-      try {
-        await callWhatsmeowBridge("/messages/send", {
-          method: "POST",
-          body: JSON.stringify({ connectionId: conn.id, to: conversation.jid, text: message }),
-        });
-      } catch (e) {
-        console.warn("[enviarConfirmacao] WhatsApp send failed:", e);
+      const sendResult = await messagingService.send({
+        tenantId: "",
+        connectionId: conn.id,
+        conversationId: conversation.id,
+        to: conversation.jid,
+        text: message,
+      });
+      if (!sendResult.accepted) {
+        console.warn("[enviarConfirmacao] WhatsApp send failed:", sendResult.error);
       }
     }
   }
@@ -539,13 +543,15 @@ const coletarFeedback: ActionHandler = async (session, input) => {
       c.connectionId === conn.id && c.normalizedPhone === patient?.phone?.replace(/\D/g, "")
     );
     if (conversation) {
-      try {
-        await callWhatsmeowBridge("/messages/send", {
-          method: "POST",
-          body: JSON.stringify({ connectionId: conn.id, to: conversation.jid, text: message }),
-        });
-      } catch (e) {
-        console.warn("[coletarFeedback] WhatsApp send failed:", e);
+      const sendResult = await messagingService.send({
+        tenantId: "",
+        connectionId: conn.id,
+        conversationId: conversation.id,
+        to: conversation.jid,
+        text: message,
+      });
+      if (!sendResult.accepted) {
+        console.warn("[coletarFeedback] WhatsApp send failed:", sendResult.error);
       }
     }
   }
