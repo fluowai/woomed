@@ -69,10 +69,13 @@ export async function findAll<T>(config: PgTableConfig, tenantId?: string): Prom
   return rows.map(r => fromDbRow(r, config.mappings) as unknown as T);
 }
 
-export async function findById<T>(config: PgTableConfig, id: string): Promise<T | null> {
+export async function findById<T>(config: PgTableConfig, id: string, tenantId?: string): Promise<T | null> {
   if (!isDatabaseAvailable()) return null;
   const idCol = config.idField || "id";
-  const row = await queryOne<Record<string, unknown>>(`SELECT * FROM ${config.table} WHERE ${idCol} = $1`, [id]);
+  const tenantField = config.tenantField;
+  const whereClause = tenantField && tenantId ? `WHERE ${idCol} = $1 AND ${tenantField} = $2` : `WHERE ${idCol} = $1`;
+  const params = tenantField && tenantId ? [id, tenantId] : [id];
+  const row = await queryOne<Record<string, unknown>>(`SELECT * FROM ${config.table} ${whereClause}`, params);
   return row ? (fromDbRow(row, config.mappings) as unknown as T) : null;
 }
 
@@ -93,24 +96,29 @@ export async function create<T>(config: PgTableConfig, data: T, tenantId?: strin
   return result ? (fromDbRow(result, config.mappings) as unknown as T) : data;
 }
 
-export async function update<T>(config: PgTableConfig, id: string, data: Partial<T>): Promise<T | null> {
+export async function update<T>(config: PgTableConfig, id: string, data: Partial<T>, tenantId?: string): Promise<T | null> {
   if (!isDatabaseAvailable()) return null;
   const rowData = toDbRow(data as unknown as Record<string, unknown>, config.mappings);
   const columns = Object.keys(rowData).filter(c => c !== config.idField && c !== config.tenantField);
-  if (columns.length === 0) return findById(config, id);
-  const setClause = columns.map((col, i) => `${col} = $${i + 2}`).join(", ");
+  if (columns.length === 0) return findById(config, id, tenantId);
+  const setClause = columns.map((col, i) => `${col} = $${i + (tenantId && config.tenantField ? 3 : 2)}`).join(", ");
   const values = columns.map(c => rowData[c]);
   const idCol = config.idField || "id";
+  const tenantField = config.tenantField;
+  const whereClause = tenantField && tenantId ? `WHERE ${idCol} = $1 AND ${tenantField} = $2` : `WHERE ${idCol} = $1`;
   const result = await queryOne<Record<string, unknown>>(
-    `UPDATE ${config.table} SET ${setClause}, updated_at = NOW() WHERE ${idCol} = $1 RETURNING *`,
-    [id, ...values]
+    `UPDATE ${config.table} SET ${setClause}, updated_at = NOW() ${whereClause} RETURNING *`,
+    tenantField && tenantId ? [id, tenantId, ...values] : [id, ...values]
   );
   return result ? (fromDbRow(result, config.mappings) as unknown as T) : null;
 }
 
-export async function remove(config: PgTableConfig, id: string): Promise<boolean> {
+export async function remove(config: PgTableConfig, id: string, tenantId?: string): Promise<boolean> {
   if (!isDatabaseAvailable()) return false;
   const idCol = config.idField || "id";
-  await query(`DELETE FROM ${config.table} WHERE ${idCol} = $1`, [id]);
+  const tenantField = config.tenantField;
+  const whereClause = tenantField && tenantId ? `DELETE FROM ${config.table} WHERE ${idCol} = $1 AND ${tenantField} = $2` : `DELETE FROM ${config.table} WHERE ${idCol} = $1`;
+  const params = tenantField && tenantId ? [id, tenantId] : [id];
+  await query(whereClause, params);
   return true;
 }

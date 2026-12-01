@@ -152,7 +152,7 @@ export function registerPhase1Routes(app: Express) {
       }
 
       const tokens = generateTokens(appUser);
-      await audit(data, appUser, "login", "session", tokens.token, "Login JWT");
+      await audit(data, appUser, "login", "session", `jwt_${tokens.token.split(".")[1]?.replace(/[^a-zA-Z0-9]/g, "").slice(0, 16) || "unknown"}`, "Login JWT");
       res.json({ ...tokens, user: appUser });
     } catch (error) {
       console.error("[Auth] login failed", error);
@@ -172,7 +172,7 @@ export function registerPhase1Routes(app: Express) {
     if (!verifyMFAToken((dbRow as any).mfa_secret, code)) return res.status(401).json({ error: "Codigo MFA invalido." });
     const appUser = dbUserToApp(dbRow);
     const tokens = generateTokens(appUser);
-    await audit(data, appUser, "login_mfa", "session", tokens.token, "Login com MFA");
+    await audit(data, appUser, "login_mfa", "session", `jwt_${tokens.token.split(".")[1]?.replace(/[^a-zA-Z0-9]/g, "").slice(0, 16) || "unknown"}`, "Login com MFA");
     deleteSession(`mfa:${mfaToken}`);
     res.json({ ...tokens, user: appUser });
   });

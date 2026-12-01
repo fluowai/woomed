@@ -42,7 +42,7 @@ export function registerCrudRoutes(app: Express, prefix: string, opts: CrudOptio
   app.get(`${prefix}/:id`, authMiddleware, guardRoles, async (req: AuthedRequest, res) => {
     try {
       const { findById } = await import('./supabase');
-      const item = await findById(tableConfig, req.params.id);
+      const item = await findById(tableConfig, req.params.id, req.user?.tenantId);
       if (!item) return res.status(404).json({ error: `${entityName} nao encontrado.` });
       res.json({ [entityName]: item });
     } catch (error: any) {
@@ -72,7 +72,7 @@ export function registerCrudRoutes(app: Express, prefix: string, opts: CrudOptio
         if (!parsed.success) return res.status(400).json({ error: parsed.error.issues.map((e: any) => `${e.path.join('.')}: ${e.message}`).join('; ') });
         req.body = parsed.data;
       }
-      const updated = await dataService.updateOne(tableConfig, req.params.id, req.body, req.user!, entityName);
+      const updated = await dataService.updateOne(tableConfig, req.params.id, req.body, req.user!, entityName, req.user?.tenantId);
       if (!updated) return res.status(404).json({ error: `${entityName} nao encontrado.` });
       onUpdated?.(req, updated);
       res.json({ [entityName]: updated });
@@ -83,7 +83,7 @@ export function registerCrudRoutes(app: Express, prefix: string, opts: CrudOptio
 
   app.delete(`${prefix}/${idParam}`, authMiddleware, guardRoles, async (req: AuthedRequest, res) => {
     try {
-      const ok = await dataService.deleteOne(tableConfig, req.params.id, req.user!, entityName);
+      const ok = await dataService.deleteOne(tableConfig, req.params.id, req.user!, entityName, req.user?.tenantId);
       if (!ok) return res.status(404).json({ error: `${entityName} nao encontrado.` });
       onDeleted?.(req, req.params);
       res.json({ ok: true });

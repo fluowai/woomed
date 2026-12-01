@@ -84,8 +84,7 @@ export function createApp(): Express {
   // Webhooks
   registerWebhookRoutes(app);
 
-  // Serve uploaded files
-  app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
+  // Clinical documents are served only through authenticated, tenant-scoped endpoints (see server/routes/phase2.ts).
 
   return app;
 }

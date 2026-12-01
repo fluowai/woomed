@@ -32,7 +32,7 @@ const storage = multer.diskStorage({
 
 function fileFilter(_req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) {
   const ext = path.extname(file.originalname).toLowerCase();
-  if (ALLOWED_MIMES.includes(file.mimetype) || ALLOWED_EXTS.includes(ext)) {
+  if (ALLOWED_MIMES.includes(file.mimetype) && ALLOWED_EXTS.includes(ext)) {
     cb(null, true);
   } else {
     cb(new Error(`Tipo de arquivo nao permitido: ${file.mimetype || ext}. Permitidos: ${ALLOWED_EXTS.join(", ")}`));
@@ -62,11 +62,34 @@ export function registerPhase2Routes(app: Express) {
     const doc: PatientDocument = {
       id: `doc-${Date.now()}`, patientId: req.params.patientId,
       name: req.body.name || file.originalname, type: req.body.type || "outro",
-      url: `/uploads/documents/${file.filename}`, uploadedAt: nowIso(),
+      url: `/api/v2/documents/${file.filename}`, uploadedAt: nowIso(),
       uploadedBy: req.user!.id, notes: req.body.notes || ""
     };
     const created = await dataService.createOne<PatientDocument>(TABLES.patientDocuments, doc, req.user!, "patientDocuments", req.user?.tenantId);
     res.json({ document: doc });
+  });
+
+  app.get("/api/v2/documents/:filename", requireAuth, async (req: AuthedRequest, res, next) => {
+    try {
+      const filename = path.basename(req.params.filename);
+      const documentsRoot = path.join(process.cwd(), "uploads", "documents");
+      const filePath = path.join(documentsRoot, filename);
+      const insideRoot = filePath.startsWith(documentsRoot + path.sep);
+      const safeName = filePath === path.join(documentsRoot, filename) && insideRoot && filename.length > 0 && filename.length < 256;
+      if (safeName) {
+        const data = await loadData(req.user?.tenantId);
+        const doc = (data.patientDocuments || []).find((d: any) => d.url?.includes(filename));
+        if (doc) {
+          const content = await fs.readFile(filePath);
+          res.setHeader("Content-Type", "application/octet-stream");
+          res.send(content);
+          return;
+        }
+      }
+      return res.status(404).json({ error: "Documento nao encontrado." });
+    } catch (err) {
+      next(err);
+    }
   });
 
   app.get("/api/v2/patients/:patientId/documents", requireAuth, async (req: AuthedRequest, res) => {

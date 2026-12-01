@@ -594,13 +594,13 @@ export class DataService {
     return created;
   }
 
-  async updateOne<T>(tableConfig: pg.PgTableConfig, id: string, data: Partial<T>, user: AppUser, entityName: string): Promise<T | null> {
-    const updated = await pg.update<T>(tableConfig, id, data);
+  async updateOne<T>(tableConfig: pg.PgTableConfig, id: string, data: Partial<T>, user: AppUser, entityName: string, tenantId?: string): Promise<T | null> {
+    const updated = await pg.update<T>(tableConfig, id, data, tenantId);
     if (shouldSkipJsonPersist()) return updated;
     const json = await this.json;
     const collection = (json as any)[entityName as keyof AppData];
     if (Array.isArray(collection)) {
-      const idx = collection.findIndex((i: any) => i.id === id);
+      const idx = collection.findIndex((i: any) => i.id === id && (!tenantId || i.tenantId === tenantId));
       if (idx !== -1) {
         collection[idx] = { ...collection[idx], ...data };
         await saveData(json);
@@ -610,13 +610,13 @@ export class DataService {
     return null;
   }
 
-  async deleteOne(tableConfig: pg.PgTableConfig, id: string, user: AppUser, entityName: string): Promise<boolean> {
-    const ok = await pg.remove(tableConfig, id);
+  async deleteOne(tableConfig: pg.PgTableConfig, id: string, user: AppUser, entityName: string, tenantId?: string): Promise<boolean> {
+    const ok = await pg.remove(tableConfig, id, tenantId);
     if (shouldSkipJsonPersist()) return ok;
     const json = await this.json;
     const collection = (json as any)[entityName as keyof AppData];
     if (Array.isArray(collection)) {
-      const idx = collection.findIndex((i: any) => i.id === id);
+      const idx = collection.findIndex((i: any) => i.id === id && (!tenantId || i.tenantId === tenantId));
       if (idx !== -1) {
         collection.splice(idx, 1);
         await saveData(json);
