@@ -381,12 +381,14 @@ export interface HelpTicket {
 
 export type WhatsAppConnectionStatus = 'disconnected' | 'connecting' | 'qr' | 'connected' | 'error';
 
+export type WhatsAppProviderKind = 'whatsmeow' | 'waha' | 'meta';
+
 export interface WhatsAppConnection {
   id: string;
   name: string;
   phoneNumber: string;
   normalizedPhone: string;
-  provider: 'whatsmeow';
+  provider: WhatsAppProviderKind;
   status: WhatsAppConnectionStatus;
   deviceJid?: string;
   qrCode?: string;

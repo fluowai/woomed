@@ -13,7 +13,7 @@ import { WHATSMEOW_API_URL } from "../config";
 import { processIncomingMessage } from "../modules/agent-router";
 import { enqueueBufferedMessage } from "../modules/message-buffer";
 import { markAiMessage, pauseAi } from "../modules/agent-control";
-import { messagingService } from "../modules/messaging";
+import { messagingService, normalizeProviderKind } from "../modules/messaging";
 
 import { featureGuard, limitGuard } from "../plan-guard";
 
@@ -47,10 +47,12 @@ export function registerWhatsAppRoutes(app: Express, httpServer: Server) {
 
   app.post("/api/whatsapp/connections", requireAuth, requireRoles("admin", "reception"), featureGuard("whatsapp"), limitGuard("whatsapp_connections"), async (req: AuthedRequest, res) => {
     const data = await loadData(req.user?.tenantId);
-    const { name } = req.body || {};
+    const { name, provider } = req.body || {};
     if (!name) return res.status(400).json({ error: "Nome da conexao e obrigatorio." });
     if (data.whatsappConnections.find(c => c.name === String(name).trim())) return res.status(409).json({ error: "Ja existe conexao com este nome." });
-    const connection = { id: `wa-${Date.now()}`, name: String(name).trim(), phoneNumber: "", normalizedPhone: "", provider: "whatsmeow" as const, status: "disconnected" as const, profileImageUrl: initialsAvatar(String(name)), createdAt: nowIso(), updatedAt: nowIso() };
+    const requestedProvider = String(provider || "whatsmeow");
+    const providerKind: "whatsmeow" | "waha" | "meta" = requestedProvider === "waha" ? "waha" : requestedProvider === "meta" ? "meta" : "whatsmeow";
+    const connection = { id: `wa-${Date.now()}`, name: String(name).trim(), phoneNumber: "", normalizedPhone: "", provider: providerKind, status: "disconnected" as const, profileImageUrl: initialsAvatar(String(name)), createdAt: nowIso(), updatedAt: nowIso() };
     data.whatsappConnections.unshift(connection);
     await audit(data, req.user!, "create", "whatsapp_connection", connection.id, connection.name);
     await saveData(data);
@@ -225,10 +227,40 @@ export function registerWhatsAppRoutes(app: Express, httpServer: Server) {
       return res.status(401).json({ error: "Webhook não autorizado: secret inválido" });
     }
     const data = await loadData(req.user?.tenantId);
-    const payload = (req.body || {}) as Record<string, unknown>;
-    const connectionId = firstText(payload.connectionId, payload.sessionId, payload.deviceId) || data.whatsappConnections[0]?.id;
+    const rawPayload = (req.body || {}) as Record<string, unknown>;
+    const connectionId = firstText(rawPayload.connectionId, rawPayload.sessionId, rawPayload.deviceId) || data.whatsappConnections[0]?.id;
     const conn = data.whatsappConnections.find(c => c.id === connectionId);
     if (!conn) return res.status(404).json({ error: "Conexao nao encontrada." });
+    let payload = rawPayload;
+    if (normalizeProviderKind(conn.provider) !== "legacy_whatsmeow") {
+      const normalized = await messagingService.receiveWebhook(conn.provider, { connectionId: conn.id, raw: rawPayload });
+      if (!normalized) return res.status(400).json({ error: "Payload de webhook invalido para o provedor." });
+      const isStatusEvent = normalized.type === "status" || (normalized.event !== "received" && !normalized.text);
+      if (isStatusEvent) {
+        const target = data.whatsappMessages.find(m => m.messageId === (normalized.providerMessageId || normalized.messageId));
+        if (target) {
+          if (normalized.event === "read") target.status = "read";
+          else if (normalized.event === "delivered") target.status = "delivered";
+          else if (normalized.event === "sent") target.status = "sent";
+          await saveData(data);
+        }
+        return res.json({ ok: true, status: normalized.status || normalized.event });
+      }
+      payload = {
+        connectionId: conn.id,
+        chatJid: normalized.fromJid || normalized.conversationId,
+        remoteJid: normalized.fromJid || normalized.conversationId,
+        senderJid: normalized.fromJid,
+        from: normalized.fromJid,
+        fromMe: Boolean(normalized.fromMe),
+        body: normalized.text,
+        text: normalized.text,
+        type: normalized.type,
+        timestamp: normalized.timestamp,
+        messageId: normalized.messageId || normalized.providerMessageId,
+        id: normalized.messageId || normalized.providerMessageId
+      };
+    }
     const chatJid = firstText(payload.chatJid, payload.chat, payload.remoteJid, payload.from, payload.jid);
     if (chatJid && isNewsletterJid(chatJid)) {
       return res.json({ ok: true, ignored: "newsletter_channel" });
@@ -279,10 +311,13 @@ export function registerWhatsAppRoutes(app: Express, httpServer: Server) {
           );
 
           if (result.reply && !result.escalated) {
-            const bridgeResp = await callWhatsmeowBridge<{ id?: string; messageId?: string }>("/messages/send", {
-              method: "POST",
-              body: JSON.stringify({ connectionId: conn.id, to: conversation.jid, text: result.reply }),
-            });
+            const sendReply = await messagingService.send({
+              tenantId: req.user?.tenantId || "",
+              connectionId: conn.id,
+              conversationId: conversation.id,
+              to: conversation.jid,
+              text: result.reply,
+            }, { record: false });
 
             const sentMsg = buildWhatsAppMessage(conn, conversation, {
               fromMe: true,
@@ -290,7 +325,7 @@ export function registerWhatsAppRoutes(app: Express, httpServer: Server) {
               senderJid: conn.deviceJid || `${conn.normalizedPhone}@s.whatsapp.net`,
               senderDisplayName: linkedAgent.name,
               timestamp: nowIso(),
-              messageId: bridgeResp?.messageId || bridgeResp?.id,
+              messageId: sendReply.providerMessageId,
             });
             data.whatsappMessages.push(sentMsg);
             conversation.lastMessagePreview = result.reply;
