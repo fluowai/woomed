@@ -68,6 +68,33 @@ const CORE_SCHEMA_SQL = `
   ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash TEXT;
   ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'reception';
   ALTER TABLE users ADD COLUMN IF NOT EXISTS specialty TEXT;
+
+  CREATE TABLE IF NOT EXISTS specialties (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name TEXT UNIQUE NOT NULL,
+    description TEXT,
+    category TEXT,
+    icon TEXT,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+  );
+
+  CREATE TABLE IF NOT EXISTS tenant_specialties (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id UUID REFERENCES tenants(id) ON DELETE CASCADE,
+    specialty_id UUID REFERENCES specialties(id) ON DELETE CASCADE,
+    configured_at TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE (tenant_id, specialty_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS specialty_features (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    specialty_id UUID REFERENCES specialties(id) ON DELETE CASCADE,
+    feature_name TEXT UNIQUE NOT NULL,
+    is_enabled BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+  );
   ALTER TABLE users ADD COLUMN IF NOT EXISTS mfa_secret TEXT;
   ALTER TABLE users ADD COLUMN IF NOT EXISTS mfa_enabled BOOLEAN DEFAULT FALSE;
   ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE;
@@ -245,8 +272,9 @@ export async function runMigrations(): Promise<void> {
         { name: "005_tiss_expansion", sql: readMigrationFile("005_tiss_expansion.sql") },
         { name: "006_whatsapp_tables", sql: readMigrationFile("006_whatsapp_tables.sql") },
         { name: "007_specialty_engine", sql: readMigrationFile("007_specialty_engine.sql") },
-        { name: "008_phase2_to_5_schemas", sql: readMigrationFile("008_phase2_to_5_schemas.sql") },
-        { name: "009_phase6_and_7", sql: readMigrationFile("009_phase6_and_7.sql") }
+        { name: "008_phase_specialties", sql: readMigrationFile("008_phase_specialties.sql") },
+        { name: "009_phase2_to_5_schemas", sql: readMigrationFile("009_phase2_to_5_schemas.sql") },
+        { name: "010_phase6_and_7", sql: readMigrationFile("010_phase6_and_7.sql") }
       ];
 
       for (const migration of migrationFiles) {

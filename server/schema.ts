@@ -394,7 +394,10 @@ export const treatmentPlans = pgTable('treatment_plans', {
   patientId: uuid('patient_id').references(() => patients.id, { onDelete: 'cascade' }),
   doctorId: uuid('doctor_id').references(() => doctors.id, { onDelete: 'cascade' }),
   status: text('status').default('draft'),
+  workflowPhase: text('workflow_phase').default('draft'), // rascunho, revisao, apresentado, aceite, planejamento_financeiro, execucao, conclusao
   totalValue: real('total_value').default(0),
+  currency: text('currency').default('BRL'),
+  conditions: jsonb('conditions').default('[]'),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
 });
@@ -403,8 +406,12 @@ export const treatmentPlanItems = pgTable('treatment_plan_items', {
   id: uuid('id').defaultRandom().primaryKey(),
   planId: uuid('plan_id').references(() => treatmentPlans.id, { onDelete: 'cascade' }),
   procedure: text('procedure').notNull(),
+  description: text('description'),
   value: real('value').default(0),
-  status: text('status').default('pending'),
+  quantity: integer('quantity').default(1),
+  unit: text('unit').default('session'),
+  status: text('status').default('pending'), // rascunho, apresentado, aceite, em_execucao, concluido
+  scheduledDate: timestamp('scheduled_date'),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
 });

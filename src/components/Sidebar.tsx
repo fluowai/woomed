@@ -89,6 +89,7 @@ interface SidebarProps {
   activeSaasSection?: 'overview' | 'tenants' | 'plans' | 'settings';
   onSaasSectionChange?: (section: 'overview' | 'tenants' | 'plans' | 'settings') => void;
   planFeatures?: Record<string, boolean | string | number>;
+  activatedSpecialties?: string[];
 }
 
 const featureByView: Record<string, string> = {

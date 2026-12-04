@@ -282,6 +282,36 @@ export async function getSchedulerStatus(): Promise<{
   };
 }
 
+async function checkOverdueTreatments(data: any) {
+  const plans = data.treatmentPlans || [];
+  const now = new Date();
+  for (const plan of plans) {
+    if (plan.status === 'em_execucao') {
+      const executionDate = new Date((plan.startDate || now).getTime() + (plan.durationDays || 30) * 24 * 60 * 60 * 1000);
+      if (now >= executionDate) {
+        plan.status = 'concluido';
+        plan.finalizedAt = nowIso();
+        plan.workflowPhase = 'conclusao';
+      }
+    }
+  }
+  if (data.__scheduler) data.__scheduler.treatmentPlansModified = true;
+}
+
+async function triggerRecallEngine() {
+  const data = await loadData();
+  await checkOverdueTreatments(data);
+  const appointments = data.appointments || [];
+  const fortyEightHoursAgo = new Date(now.getTime() - 48 * 60 * 60 * 1000);
+  for (const apt of appointments) {
+    const aptDate = new Date(apt.date);
+    if (apt.status !== 'confirmado' && aptDate < fortyEightHoursAgo) {
+      apt.status = 'confirmacao_pendente';
+    }
+  }
+  await saveData(data);
+}
+
 export async function scheduleReminder(params: {
   patientId: string;
   appointmentId?: string;

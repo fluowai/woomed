@@ -67,6 +67,7 @@ export interface Tenant {
   phone?: string;
   status: TenantStatus;
   planId?: string;
+  specialtyId?: string;
   timezone: string;
   locale: string;
   settings: Record<string, unknown>;
@@ -536,6 +537,38 @@ export interface MedicalTemplate {
   templateType: 'evolucao' | 'prescricao' | 'atestado' | 'exame';
   content: string;
   createdAt: string;
+}
+
+export interface FormBuilderSchema {
+  id: string;
+  name: string;
+  description: string;
+  specialty: string;
+  fields: FormBuilderField[];
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FormBuilderField {
+  id: string;
+  label: string;
+  type: 'text' | 'textarea' | 'select' | 'radio' | 'checkbox' | 'date' | 'number';
+  required: boolean;
+  options?: string[];
+  validation?: {
+    min?: number;
+    max?: number;
+    pattern?: string;
+  };
+}
+
+export interface FormBuilderSubmission {
+  id: string;
+  formId: string;
+  patientId: string;
+  submittedAt: string;
+  values: Record<string, unknown>;
 }
 
 export interface WaitingListEntry {

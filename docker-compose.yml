@@ -10,22 +10,20 @@ services:
       ALLOWED_ORIGINS: "https://woomed.wootech.com.br"
       CORS_ORIGIN: "https://woomed.wootech.com.br"
       
-      # Chave JWT unificada com o Supabase (enviada pelo painel)
-      JWT_SECRET: "${JWT_SECRET:-}"
-      ENCRYPTION_MASTER_KEY: "${ENCRYPTION_MASTER_KEY:-}"
+# Chave JWT unificada - fornecida via Docker Secrets ou variáveis de ambiente em produção
+      JWT_SECRET: "${JWT_SECRET}"
+      ENCRYPTION_MASTER_KEY: "${ENCRYPTION_MASTER_KEY}"
       
-      # Forçando Pooler IPv4 com pgbouncer=true para evitar travamento em ambientes sem IPv6
-      DATABASE_URL: "${DATABASE_URL:-}"
-      VITE_SUPABASE_URL: "https://fmhmmayrlsgdmxabosou.supabase.co" 
-      VITE_SUPABASE_ANON_KEY: "${VITE_SUPABASE_ANON_KEY:-}"
-      SUPABASE_SERVICE_ROLE_KEY: "${SUPABASE_SERVICE_ROLE_KEY:-}"
-
-      # WhatsMeow isolado no container abaixo, mas na mesma stack
-      WHATSMEOW_EXTERNAL_URL: "http://whatsmeow-bridge:8080"
-      WHATSMEOW_WEBHOOK_SECRET: "${WHATSMEOW_WEBHOOK_SECRET:-}"
+      DATABASE_URL: "${DATABASE_URL}"
+      VITE_SUPABASE_URL: "${VITE_SUPABASE_URL}"
+      VITE_SUPABASE_ANON_KEY: "${VITE_SUPABASE_ANON_KEY}"
+      SUPABASE_SERVICE_ROLE_KEY: "${SUPABASE_SERVICE_ROLE_KEY}"
       
-      PLATFORM_OWNER_EMAIL: "noreplay@wootech.com.br"
-      PLATFORM_OWNER_PASSWORD: "${PLATFORM_OWNER_PASSWORD:-}"
+      # WhatsMeow - URL externa configurada via ambiente ou Docker Secrets
+      WHATSMEOW_EXTERNAL_URL: "${WHATSMEOW_EXTERNAL_URL}"
+      WHATSMEOW_WEBHOOK_SECRET: "${WHATSMEOW_WEBHOOK_SECRET}"
+      
+      PLATFORM_OWNER_EMAIL: "${PLATFORM_OWNER_EMAIL}"
 
     volumes:
       - consultio_api:/app/data

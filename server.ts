@@ -14,7 +14,7 @@ import { registerWebhookRoutes } from "./server/routes/webhooks";
 import { logger } from "./server/logger";
 import type { Express } from "express";
 
-export function createApp(): Express {
+export async function createApp(): Promise<Express> {
   const app = express();
 
   const corsOrigin = process.env.CORS_ORIGIN
@@ -22,6 +22,17 @@ export function createApp(): Express {
     : process.env.NODE_ENV === "production"
       ? process.env.APP_URL || false
       : ["http://localhost:5173", "http://localhost:3000"];
+
+  // Pre-flight migration check: fail fast if DB schema is not ready
+  if (isDatabaseAvailable()) {
+    try {
+      await runMigrations();
+    } catch (migErr) {
+      console.error("[FATAL] Database migrations failed during app startup:", migErr instanceof Error ? migErr.message : String(migErr));
+      process.exit(1);
+    }
+  }
+
   app.use(cors({
     origin: corsOrigin,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
@@ -84,7 +95,7 @@ export function createApp(): Express {
   // Webhooks
   registerWebhookRoutes(app);
 
-  // Clinical documents are served only through authenticated, tenant-scoped endpoints (see server/routes/phase2.ts).
+  // Clinical documents are served ONLY through authenticated, tenant-scoped endpoints.
 
   return app;
 }
@@ -111,7 +122,7 @@ export async function registerAllRoutes(app: Express, httpServer?: import("http"
 }
 
 async function startServer() {
-  const app = createApp();
+  const app = await createApp();
   const httpServer = createHttpServer(app);
 
   // All routes

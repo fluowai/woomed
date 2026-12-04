@@ -78,7 +78,30 @@ export default defineConfig(() => {
           clientsClaim: true,
           skipWaiting: true,
           globPatterns: ['**/*.{js,css,html,svg,png,ico,json}'],
-          runtimeCaching: [],
+          runtimeCaching: [
+            {
+              urlPattern: /^https?:\/\/localhost/,
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'local-dev-assets',
+                expiration: {
+                  maxEntries: 10,
+                  maxAgeSeconds: 60 * 60 * 24,
+                },
+              },
+            },
+            {
+              urlPattern: /^https?:\/\/127\.0\.0\.1/,
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'local-dev-assets',
+                expiration: {
+                  maxEntries: 10,
+                  maxAgeSeconds: 60 * 60 * 24,
+                },
+              },
+            },
+          ],
         }
       })
     ],

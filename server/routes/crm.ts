@@ -217,7 +217,12 @@ export function registerCrmRoutes(app: Express) {
       customFields: {},
       status: "new",
       createdAt: nowIso(),
-      updatedAt: nowIso()
+      updatedAt: nowIso(),
+      utmSource: parsed.data.utmSource,
+      utmMedium: parsed.data.utmMedium,
+      utmCampaign: parsed.data.utmCampaign,
+      utmContent: parsed.data.utmContent,
+      utmTerm: parsed.data.utmTerm
     };
     const data = await loadData(req.user?.tenantId);
     if (!data.crmLeads) data.crmLeads = [];

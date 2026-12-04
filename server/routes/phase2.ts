@@ -22,17 +22,10 @@ function maskSecret(value?: string): string | undefined {
 }
 
 function publicGatewayConfig(cfg: PaymentGatewayConfig) {
-  const apiKeyPlain = ensureDecrypted(cfg.apiKey);
   return {
     provider: cfg.provider,
     enabled: cfg.enabled,
     pixKey: cfg.pixKey,
-    hasApiKey: Boolean(cfg.apiKey),
-    apiKeyMasked: apiKeyPlain ? `****${apiKeyPlain.slice(-4)}` : undefined,
-    hasSecretKey: Boolean(cfg.secretKey),
-    secretKeyMasked: maskSecret(cfg.secretKey),
-    hasWebhookSecret: Boolean(cfg.webhookSecret),
-    webhookSecretMasked: maskSecret(cfg.webhookSecret),
   };
 }
 
@@ -63,6 +56,32 @@ function fileFilter(_req: any, file: Express.Multer.File, cb: multer.FileFilterC
 
 const upload = multer({ storage, fileFilter, limits: { fileSize: 20 * 1024 * 1024 } });
 
+const FILE_SIGNATURES: Record<string, (buf: Buffer) => boolean> = {
+  ".jpg": (b) => b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  ".jpeg": (b) => b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  ".png": (b) => b.length >= 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+  ".webp": (b) => b.length >= 12 && b.subarray(0, 4).toString("ascii") === "RIFF" && b.subarray(8, 12).toString("ascii") === "WEBP",
+  ".pdf": (b) => b.length >= 4 && b.subarray(0, 4).toString("ascii") === "%PDF",
+  ".doc": (b) => b.length >= 8 && b.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])),
+  ".xls": (b) => b.length >= 8 && b.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])),
+  ".docx": (b) => b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && (b[2] === 0x03 || b[2] === 0x05 || b[2] === 0x07),
+  ".xlsx": (b) => b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && (b[2] === 0x03 || b[2] === 0x05 || b[2] === 0x07),
+};
+
+async function hasValidSignature(filePath: string, ext: string): Promise<boolean> {
+  if (ext === ".txt") return true;
+  const check = FILE_SIGNATURES[ext];
+  if (!check) return false;
+  const handle = await fs.open(filePath, "r");
+  try {
+    const buf = Buffer.alloc(16);
+    const { bytesRead } = await handle.read(buf, 0, 16, 0);
+    return check(buf.subarray(0, bytesRead));
+  } finally {
+    await handle.close();
+  }
+}
+
 export function registerPhase2Routes(app: Express) {
   // === PATIENT DOCUMENTS ===
   app.post("/api/v2/patients/:patientId/documents", requireAuth, requireRoles("admin", "doctor", "reception"), (req, res, next) => {
@@ -81,6 +100,11 @@ export function registerPhase2Routes(app: Express) {
     if (!patient) return res.status(404).json({ error: "Paciente nao encontrado." });
     const file = req.file;
     if (!file) return res.status(400).json({ error: "Arquivo obrigatorio." });
+    const uploadedExt = path.extname(file.originalname).toLowerCase();
+    if (!(await hasValidSignature(file.path, uploadedExt))) {
+      await fs.unlink(file.path).catch(() => undefined);
+      return res.status(400).json({ error: "Conteudo do arquivo nao corresponde ao tipo declarado." });
+    }
     const doc: PatientDocument = {
       id: `doc-${Date.now()}`, patientId: req.params.patientId,
       name: req.body.name || file.originalname, type: req.body.type || "outro",
@@ -99,8 +123,8 @@ export function registerPhase2Routes(app: Express) {
       const insideRoot = filePath.startsWith(documentsRoot + path.sep);
       const safeName = filePath === path.join(documentsRoot, filename) && insideRoot && filename.length > 0 && filename.length < 256;
       if (safeName) {
-        const data = await loadData(req.user?.tenantId);
-        const doc = (data.patientDocuments || []).find((d: any) => d.url?.includes(filename));
+        const data = await loadData(req.user!.tenantId);
+        const doc = (data.patientDocuments || []).find((d: any) => d.patientId === req.params.patientId && d.url?.includes(filename));
         if (doc) {
           const content = await fs.readFile(filePath);
           res.setHeader("Content-Type", "application/octet-stream");

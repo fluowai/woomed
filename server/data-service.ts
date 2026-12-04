@@ -205,6 +205,20 @@ const TABLES = {
     { field: "webhookSecret", column: "webhook_secret_encrypted" },
     { field: "pixKey", column: "pix_key" },
   ]),
+  specialties: cfg("specialties", null, [
+    { field: "name", column: "name" },
+    { field: "description", column: "description" },
+    { field: "category", column: "category" },
+    { field: "icon", column: "icon" },
+    { field: "isActive", column: "is_active" },
+  ]),
+  tenant_specialties: cfg("tenant_specialties", "tenant_id", [
+    { field: "specialtyId", column: "specialty_id" },
+  ]),
+  specialty_features: cfg("specialty_features", "specialty_id", [
+    { field: "featureName", column: "feature_name" },
+    { field: "isEnabled", column: "is_enabled" },
+  ]),
   llmProviderConfigs: cfg("llm_provider_configs", "tenant_id", [
     { field: "name", column: "name" },
     { field: "provider", column: "provider" },

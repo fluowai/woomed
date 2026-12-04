@@ -44,6 +44,7 @@ export interface AppData {
   accountsPayable: AccountsPayable[];
   paymentGatewayConfig: PaymentGatewayConfig[];
   llmProviderConfigs: LlmProviderConfig[];
+  specialtyFeatures: { specialtyId: string; featureName: string; isEnabled: boolean }[];
   agentTemplates: AgentTemplate[];
   neuralKnowledge: NeuralKnowledgeItem[];
   tenants: Tenant[];
@@ -176,6 +177,7 @@ export function defaultData(): AppData {
     accountsPayable: [],
     paymentGatewayConfig: [],
     llmProviderConfigs: DEFAULT_LLM_PROVIDER_CONFIGS,
+    specialtyFeatures: [],
     agentTemplates: DEFAULT_AGENT_TEMPLATES,
     neuralKnowledge: DEFAULT_NEURAL_KNOWLEDGE,
     tenants: [],

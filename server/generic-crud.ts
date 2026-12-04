@@ -32,7 +32,8 @@ export function registerCrudRoutes(app: Express, prefix: string, opts: CrudOptio
 
   app.get(`${prefix}`, authMiddleware, guardRoles, async (req: AuthedRequest, res) => {
     try {
-      const items = await dataService.findAll(tableConfig, req.user?.tenantId, entityName);
+      if (!req.user?.tenantId) return res.status(403).json({ error: "Contexto de tenant ausente." });
+      const items = await dataService.findAll(tableConfig, req.user!.tenantId, entityName);
       res.json({ [entityName]: items });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
@@ -41,8 +42,9 @@ export function registerCrudRoutes(app: Express, prefix: string, opts: CrudOptio
 
   app.get(`${prefix}/:id`, authMiddleware, guardRoles, async (req: AuthedRequest, res) => {
     try {
+      if (!req.user?.tenantId) return res.status(403).json({ error: "Contexto de tenant ausente." });
       const { findById } = await import('./supabase');
-      const item = await findById(tableConfig, req.params.id, req.user?.tenantId);
+      const item = await findById(tableConfig, req.params.id, req.user!.tenantId);
       if (!item) return res.status(404).json({ error: `${entityName} nao encontrado.` });
       res.json({ [entityName]: item });
     } catch (error: any) {
