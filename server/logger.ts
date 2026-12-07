@@ -17,13 +17,34 @@ function shouldLog(level: LogLevel): boolean {
   return LEVEL_PRIORITY[level] >= LEVEL_PRIORITY[LOG_LEVEL];
 }
 
+const SENSITIVE_KEY_PATTERN = /pass(word)?|secret|token|authorization|cookie|cpf|apikey|api_key/i;
+
+function sanitizeMeta(meta?: Record<string, unknown>): Record<string, unknown> | undefined {
+  if (!meta) return undefined;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(meta)) {
+    if (SENSITIVE_KEY_PATTERN.test(k)) {
+      out[k] = "[REDACTED]";
+    } else if (v && typeof v === "object" && !Array.isArray(v)) {
+      out[k] = sanitizeMeta(v as Record<string, unknown>);
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
 function formatLog(entry: LogEntry): string {
-  const base = `[${entry.timestamp}] [${entry.level.toUpperCase()}]`;
-  const req = entry.requestId ? ` [${entry.requestId}]` : "";
-  const user = entry.userId ? ` [user:${entry.userId}]` : "";
-  const tenant = entry.tenantId ? ` [tenant:${entry.tenantId}]` : "";
-  const meta = entry.meta ? ` ${JSON.stringify(entry.meta)}` : "";
-  return `${base}${req}${user}${tenant} ${entry.message}${meta}`;
+  const safeEntry: LogEntry = { ...entry, meta: sanitizeMeta(entry.meta) };
+  if (process.env.NODE_ENV === "production") {
+    return JSON.stringify(safeEntry);
+  }
+  const base = `[${safeEntry.timestamp}] [${safeEntry.level.toUpperCase()}]`;
+  const req = safeEntry.requestId ? ` [${safeEntry.requestId}]` : "";
+  const user = safeEntry.userId ? ` [user:${safeEntry.userId}]` : "";
+  const tenant = safeEntry.tenantId ? ` [tenant:${safeEntry.tenantId}]` : "";
+  const meta = safeEntry.meta ? ` ${JSON.stringify(safeEntry.meta)}` : "";
+  return `${base}${req}${user}${tenant} ${safeEntry.message}${meta}`;
 }
 
 export function log(level: LogLevel, message: string, context?: { requestId?: string; userId?: string; tenantId?: string; meta?: Record<string, unknown> }) {

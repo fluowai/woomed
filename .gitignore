@@ -21,3 +21,7 @@ whatsmeow-bridge/whatsmeow-bridge
 whatsmeow-bridge/whatsmeow-bridge.exe
 MEGA-PLANO.md
 ANALYSIS-360.md
+jwt_secret.txt
+*.err
+build-output.txt
+build_check.txt

@@ -1,9 +1,12 @@
 import path from "path";
 import fs from "fs/promises";
 import crypto from "crypto";
+import { execFile } from "child_process";
+import { promisify } from "util";
 import { dataDir, dataFile, loadData } from "./data";
 import { getSecret } from "./secrets";
 
+const execFileAsync = promisify(execFile);
 const BACKUP_DIR = path.join(process.cwd(), "backups");
 const MAX_BACKUPS = 30;
 
@@ -40,11 +43,40 @@ function formatDate(date: Date): string {
 
 export async function createBackup(): Promise<{ path: string; verified: boolean }> {
   await fs.mkdir(BACKUP_DIR, { recursive: true });
+  const encryptionKey = getBackupEncryptionKey();
+  const stamp = formatDate(new Date());
+
+  // Prefer PostgreSQL pg_dump when DATABASE_URL is configured
+  const databaseUrl = process.env.DATABASE_URL || "";
+  if (databaseUrl) {
+    try {
+      const { stdout } = await execFileAsync("pg_dump", ["--no-owner", "--no-privileges", databaseUrl], {
+        maxBuffer: 256 * 1024 * 1024,
+      });
+      const backupName = `consultio-pg-backup-${stamp}.sql.enc`;
+      const backupPath = path.join(BACKUP_DIR, backupName);
+      const encrypted = encryptBuffer(Buffer.from(stdout, "utf-8"), encryptionKey);
+      await fs.writeFile(backupPath, encrypted);
+
+      let verified = false;
+      try {
+        const readBack = await fs.readFile(backupPath);
+        const decrypted = decryptBuffer(readBack, encryptionKey);
+        verified = decrypted.length > 0;
+      } catch {
+        console.error("[Backup] PG verification failed");
+      }
+      await cleanOldBackups();
+      return { path: backupPath, verified };
+    } catch {
+      // Fallback to JSON snapshot if pg_dump is not installed in container
+    }
+  }
+
   const data = await loadData();
   const sanitized = { ...data };
   delete (sanitized as any).__agentRuntime;
-  const encryptionKey = getBackupEncryptionKey();
-  const backupName = `consultio-backup-${formatDate(new Date())}.enc`;
+  const backupName = `consultio-backup-${stamp}.enc`;
   const backupPath = path.join(BACKUP_DIR, backupName);
   const plaintext = Buffer.from(JSON.stringify(sanitized), "utf-8");
   const encrypted = encryptBuffer(plaintext, encryptionKey);
@@ -57,7 +89,7 @@ export async function createBackup(): Promise<{ path: string; verified: boolean 
     JSON.parse(decrypted.toString("utf-8"));
     verified = true;
   } catch {
-    console.error("[Backup] Verification failed for", backupName);
+    console.error("[Backup] Verification failed");
   }
 
   await cleanOldBackups();

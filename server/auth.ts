@@ -63,8 +63,8 @@ export interface UserWithHash {
 }
 
 export function validatePassword(password: string): string | null {
-  if (!password || password.length < 8) {
-    return "Senha deve ter pelo menos 8 caracteres.";
+  if (!password || password.length < 10) {
+    return "Senha deve ter pelo menos 10 caracteres.";
   }
   if (!/[A-Z]/.test(password)) {
     return "Senha deve conter pelo menos uma letra maiuscula.";
@@ -77,6 +77,9 @@ export function validatePassword(password: string): string | null {
   }
   if (!/[^A-Za-z0-9]/.test(password)) {
     return "Senha deve conter pelo menos um caractere especial.";
+  }
+  if (password.length > 128) {
+    return "Senha deve ter no maximo 128 caracteres.";
   }
   return null;
 }
@@ -91,7 +94,7 @@ export function verifyPassword(password: string, hash: string): boolean {
     if (hash.startsWith("$2a$") || hash.startsWith("$2b$") || hash.startsWith("$2y$")) {
       return bcrypt.compareSync(password, hash);
     }
-    return password === hash;
+    return false;
   } catch {
     return false;
   }

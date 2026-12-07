@@ -14,3 +14,13 @@ whatsmeow-bridge/whatsmeow-bridge.exe
 *.md
 !README.md
 deploy/README.md
+jwt_secret.txt
+*.err
+build-output.txt
+build_check.txt
+inject_user.js
+inserir_dados_local.mjs
+inserir_dados_teste.mjs
+restore.js
+security-reports
+tests

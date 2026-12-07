@@ -20,12 +20,15 @@ services:
       WHATSMEOW_API_URL: "http://whatsmeow-bridge:8080"
       WHATSMEOW_API_TOKEN: "${WHATSMEOW_API_TOKEN:-}"
       WHATSMEOW_WEBHOOK_SECRET: "${WHATSMEOW_WEBHOOK_SECRET}"
+      ASAAS_WEBHOOK_TOKEN: "${ASAAS_WEBHOOK_TOKEN}"
+      REDIS_URL: "${REDIS_URL:-}"
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
       PLATFORM_OWNER_EMAIL: "${PLATFORM_OWNER_EMAIL:-noreplay@wootech.com.br}"
       PLATFORM_OWNER_PASSWORD: "${PLATFORM_OWNER_PASSWORD:-}"
     volumes:
       - consultio_data:/app/data
       - consultio_uploads:/app/uploads
+      - consultio_backups:/app/backups
     networks:
       - woomed-external
       - woomed-internal
@@ -81,6 +84,7 @@ services:
 volumes:
   consultio_data:
   consultio_uploads:
+  consultio_backups:
   whatsmeow_data:
 
 networks:

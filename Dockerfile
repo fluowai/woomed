@@ -26,9 +26,11 @@ COPY --from=go-build /out/whatsmeow-bridge /app/whatsmeow-bridge/whatsmeow-bridg
 COPY --from=build /app/package*.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
-RUN mkdir -p /app/data /app/whatsmeow-bridge
+RUN mkdir -p /app/data /app/uploads /app/backups /app/whatsmeow-bridge && chown -R node:node /app/data /app/uploads /app/backups /app/whatsmeow-bridge
 
+USER node
 EXPOSE 5173
 VOLUME ["/app/data"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 5173) + '/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
 CMD ["npm", "run", "start"]

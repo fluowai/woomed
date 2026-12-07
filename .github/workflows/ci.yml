@@ -19,6 +19,11 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm run security:audit
+        env:
+          JWT_SECRET: ci-dummy-jwt-secret-minimum-32-characters-long
+          ENCRYPTION_MASTER_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+          WHATSMEOW_WEBHOOK_SECRET: ci-dummy-webhook-secret-32-chars
+          ASAAS_WEBHOOK_TOKEN: ci-dummy-asaas-webhook-token-32-chars
       - run: npm test
 
   docker-build:
@@ -42,3 +47,12 @@ jobs:
           tags: |
             ${{ vars.GITHUB_REF_NAME == 'main' && format('ghcr.io/{0}/consultio-api:stable', github.repository_owner) || '' }}
             ghcr.io/${{ github.repository_owner }}/consultio-api:sha-${{ github.sha }}
+      - name: Build and push Frontend
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: Dockerfile.frontend
+          push: true
+          tags: |
+            ${{ vars.GITHUB_REF_NAME == 'main' && format('ghcr.io/{0}/consultio-frontend:stable', github.repository_owner) || '' }}
+            ghcr.io/${{ github.repository_owner }}/consultio-frontend:sha-${{ github.sha }}

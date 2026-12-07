@@ -33,6 +33,17 @@ export const ENCRYPTION_MASTER_KEY = (() => {
   return key;
 })();
 
+export const ASAAS_WEBHOOK_TOKEN = (() => {
+  const token = getSecret("ASAAS_WEBHOOK_TOKEN");
+  if (!token && process.env.NODE_ENV === "production") {
+    throw new Error(
+      "ERRO CRÍTICO: ASAAS_WEBHOOK_TOKEN não configurado em produção. " +
+      "Configure para validar webhooks do Asaas e prevenir fraude de assinaturas."
+    );
+  }
+  return token || "";
+})();
+
 export function setWhatsmeowApiUrl(url: string) {
   WHATSMEOW_API_URL = url;
 }

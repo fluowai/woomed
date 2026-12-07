@@ -1,27 +1,41 @@
+import crypto from "crypto";
 import { Express, Request, Response } from "express";
+import { ASAAS_WEBHOOK_TOKEN } from "../config";
 import { loadData, saveData } from "../data";
 import { isDatabaseAvailable, query, supabaseRestUpdate } from "../database";
+import { logger } from "../logger";
 import { Tenant } from "../../src/types";
+
+function timingSafeCompare(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
 
 // Essa rota recebe os webhooks do Asaas
 export function registerWebhookRoutes(app: Express) {
   app.post("/api/v2/webhooks/asaas", async (req: Request, res: Response) => {
     try {
-      // 1. Validação do Token do Asaas (Opcional mas recomendado)
-      const expectedToken = process.env.ASAAS_WEBHOOK_TOKEN;
-      if (expectedToken) {
-        const receivedToken = req.headers['asaas-access-token'];
-        if (receivedToken !== expectedToken) {
-          return res.status(401).json({ error: 'Token invalido' });
+      // 1. Validação obrigatória do Token do Asaas
+      const expectedToken = ASAAS_WEBHOOK_TOKEN || process.env.ASAAS_WEBHOOK_TOKEN || "";
+      if (!expectedToken) {
+        if (process.env.NODE_ENV === "production") {
+          return res.status(503).json({ error: "Webhook nao configurado." });
+        }
+      } else {
+        const receivedToken = String(req.headers["asaas-access-token"] || "");
+        if (!receivedToken || !timingSafeCompare(receivedToken, expectedToken)) {
+          return res.status(401).json({ error: "Token invalido" });
         }
       }
 
       const { event, payment } = req.body;
       if (!event || !payment) {
-        return res.status(400).json({ error: 'Payload invalido' });
+        return res.status(400).json({ error: "Payload invalido" });
       }
 
-      console.log(`Webhook Asaas Recebido: ${event} para o cliente ${payment.customer}`);
+      logger.info("Webhook Asaas recebido", { meta: { event } });
 
       const data = await loadData();
       

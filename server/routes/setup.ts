@@ -48,6 +48,9 @@ export function registerSetupRoutes(app: Express) {
   });
 
   app.post("/api/v2/setup/reset", requireAuth, requireRoles("super_admin"), async (req: AuthedRequest, res) => {
+    if (process.env.NODE_ENV === "production") {
+      return res.status(403).json({ error: "Reset de dados desabilitado em producao." });
+    }
     try {
       if (fs.existsSync(dataFile)) {
         fs.unlinkSync(dataFile);

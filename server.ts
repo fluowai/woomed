@@ -16,6 +16,7 @@ import type { Express } from "express";
 
 export async function createApp(): Promise<Express> {
   const app = express();
+  app.set("trust proxy", 1);
 
   const corsOrigin = process.env.CORS_ORIGIN
     ? process.env.CORS_ORIGIN === "true" ? true : process.env.CORS_ORIGIN.split(",").map(s => s.trim())
@@ -163,32 +164,15 @@ async function startServer() {
   }
   app.use(errorHandler);
 
-  httpServer.listen(1509, "0.0.0.0", () => {
-    logger.info(`Server running on http://0.0.0.0:1509`);
+  httpServer.listen(PORT, "0.0.0.0", () => {
+    logger.info(`Server running on http://0.0.0.0:${PORT}`);
   });
 
-  // Database Initialization (non-blocking)
+  // Database Seed (non-blocking; migrations already ran in createApp)
   if (isDatabaseAvailable()) {
-    (async () => {
-      const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-      let lastError: unknown = null;
-      for (let attempt = 1; attempt <= 30; attempt += 1) {
-        try {
-          await runMigrations();
-          await runSeed();
-          logger.info("PostgreSQL connected and migrations applied.");
-          lastError = null;
-          break;
-        } catch (error) {
-          lastError = error;
-          logger.warn(`PostgreSQL not ready yet (${attempt}/30)`, { meta: { error: error instanceof Error ? error.message : error } });
-          await sleep(2000);
-        }
-      }
-      if (lastError) {
-        logger.error("PostgreSQL migration warning after retries", { meta: { error: lastError instanceof Error ? lastError.message : lastError } });
-      }
-    })().catch(err => logger.error("DB init failed", { meta: { error: err } }));
+    runSeed()
+      .then(() => logger.info("PostgreSQL seed check completed."))
+      .catch(err => logger.error("DB seed failed", { meta: { error: err instanceof Error ? err.message : String(err) } }));
   } else {
     logger.info("No DATABASE_URL configured. Using JSON file storage.");
   }

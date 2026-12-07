@@ -12,7 +12,8 @@ import {
 import { dataService, TABLES } from "../data-service";
 import { getAuditEvents } from "../audit";
 import { featureGuard, limitGuard, resolveTenantPlan } from "../plan-guard";
-import { isDatabaseAvailable } from "../database";
+import { isDatabaseAvailable, queryOne } from "../database";
+import { isRedisAvailable } from "../redis";
 
 function ensureId() {
   return randomUUID();
@@ -20,8 +21,27 @@ function ensureId() {
 
 export function registerRoutes(app: Express) {
   // HEALTH
-  app.get("/api/health", (_req, res) => {
-    res.json({ status: "ok", uptime: process.uptime(), timestamp: new Date().toISOString() });
+  app.get("/api/health", async (_req, res) => {
+    const dbConfigured = isDatabaseAvailable();
+    let dbOk = !dbConfigured;
+    if (dbConfigured) {
+      try {
+        await queryOne("SELECT 1 AS ok");
+        dbOk = true;
+      } catch {
+        dbOk = false;
+      }
+    }
+    const status = dbOk ? "ok" : "degraded";
+    res.status(dbOk ? 200 : 503).json({
+      status,
+      uptime: process.uptime(),
+      timestamp: new Date().toISOString(),
+      checks: {
+        database: dbConfigured ? (dbOk ? "ok" : "error") : "json_fallback",
+        redis: isRedisAvailable() ? "ok" : "disabled",
+      },
+    });
   });
 
   // AUTH

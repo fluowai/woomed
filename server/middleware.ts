@@ -3,7 +3,9 @@ import { AppUser } from "../src/types";
 import { UserRole } from "../src/types";
 import { verifyToken } from "./auth";
 import { loadData } from "./data";
+import { isDatabaseAvailable, queryOne } from "./database";
 import { resolveTenantEntitlement } from "./entitlements";
+import { cacheGet, cacheSet } from "./redis";
 
 export type AuthedRequest = Request & { user?: AppUser };
 
@@ -73,11 +75,74 @@ export function resolveUser(token: string): AppUser | null {
   return null;
 }
 
+const ENTITLEMENT_CACHE_TTL_MS = 60 * 1000;
+const entitlementCache = new Map<string, { allowed: boolean; reason?: string; code?: string; expiresAt: number }>();
+
 async function enforceTenantLifecycle(req: AuthedRequest, res: Response, next: NextFunction) {
   try {
-    if (!req.user?.tenantId || req.user.role === "super_admin") return next();
-    const data = await loadData(req.user.tenantId);
-    const decision = resolveTenantEntitlement(data, req.user.tenantId);
+    const tenantId = req.user?.tenantId;
+    if (!tenantId || req.user?.role === "super_admin") return next();
+
+    const now = Date.now();
+    const localCached = entitlementCache.get(tenantId);
+    if (localCached && localCached.expiresAt > now) {
+      if (!localCached.allowed) {
+        return res.status(402).json({ error: localCached.reason, code: localCached.code });
+      }
+      return next();
+    }
+
+    const redisCached = await cacheGet(`entitlement:${tenantId}`);
+    if (redisCached) {
+      try {
+        const parsed = JSON.parse(redisCached) as { allowed: boolean; reason?: string; code?: string };
+        entitlementCache.set(tenantId, { ...parsed, expiresAt: now + ENTITLEMENT_CACHE_TTL_MS });
+        if (!parsed.allowed) {
+          return res.status(402).json({ error: parsed.reason, code: parsed.code });
+        }
+        return next();
+      } catch { /* fallthrough */ }
+    }
+
+    let decision: { allowed: boolean; reason?: string; code?: string };
+    if (isDatabaseAvailable()) {
+      const row = await queryOne<{
+        id: string;
+        status: string;
+        plan_id: string | null;
+        trial_ends_at: string | null;
+        suspended_at: string | null;
+        cancelled_at: string | null;
+      }>(
+        "SELECT id, status, plan_id, trial_ends_at, suspended_at, cancelled_at FROM tenants WHERE id = $1 LIMIT 1",
+        [tenantId]
+      );
+      if (row) {
+        decision = resolveTenantEntitlement(
+          {
+            tenants: [{
+              id: row.id,
+              status: row.status as any,
+              planId: row.plan_id || undefined,
+              trialEndsAt: row.trial_ends_at || undefined,
+              suspendedAt: row.suspended_at || undefined,
+              cancelledAt: row.cancelled_at || undefined,
+            }],
+          } as any,
+          tenantId
+        );
+      } else {
+        const data = await loadData(tenantId);
+        decision = resolveTenantEntitlement(data, tenantId);
+      }
+    } else {
+      const data = await loadData(tenantId);
+      decision = resolveTenantEntitlement(data, tenantId);
+    }
+
+    entitlementCache.set(tenantId, { ...decision, expiresAt: now + ENTITLEMENT_CACHE_TTL_MS });
+    await cacheSet(`entitlement:${tenantId}`, JSON.stringify(decision), 60);
+
     if (!decision.allowed) {
       return res.status(402).json({ error: decision.reason, code: decision.code });
     }
